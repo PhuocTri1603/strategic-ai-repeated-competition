@@ -1,0 +1,83 @@
+name: Main readiness technical seeds only
+on:
+  push:
+    paths:
+      - '.github/workflows/phase3-readiness.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.4.6 scipy==1.17.1
+      - run: python -m unittest discover -s tests -v
+      - name: Split technical seeds and test recovery
+        run: |
+          set -e
+          for first in 1 6; do
+            python -m src.phase3_main technical-chunk "results/c$first" "$first" | tee "chunk-$first.log"
+            tar -cf "chunk-$first.tar" -C "results/c$first" .
+            sha256sum "chunk-$first.tar" > "chunk-$first.sha256"
+            rm -rf "results/c$first"
+            sha256sum -c "chunk-$first.sha256"
+            mkdir -p "results/c$first"
+            tar -xf "chunk-$first.tar" -C "results/c$first"
+            python -m src.phase3_main technical-chunk "results/c$first" "$first" | tee "recovery-$first.log"
+            python -c "import json; x=json.loads(open('recovery-$first.log').readlines()[-1]); assert x['simulated']==0 and x['recovered']==360"
+          done
+      - name: Pool and compare to unsplit technical baseline
+        run: |
+          /usr/bin/time -v python -m src.phase3_main technical-pool results/pooled results/c1 results/c6
+          python -m src.phase3_pipeline results/baseline
+          python - <<'PY'
+          import csv,gzip,math,json
+          from pathlib import Path
+          def rows(p):
+              with gzip.open(p,'rt') as f:return list(csv.DictReader(f))
+          for name in ['metrics','contrasts','references','events','statistics','survival','diagnostics','secondary']:
+              a=rows(Path('results/pooled')/(name+'.csv.gz'));b=rows(Path('results/baseline')/(name+'.csv.gz'))
+              assert len(a)==len(b)
+              assert sorted(tuple(sorted(r.items())) for r in a)==sorted(tuple(sorted(r.items())) for r in b),name
+              print('PASS pooled vs unsplit',name,len(a))
+          PY
+      - name: Full-size synthetic aggregation resource probe (no Main simulations)
+        run: |
+          /usr/bin/time -v python - <<'PY'
+          import numpy as np,time
+          from src.phase3_pipeline import bootstrap_survival
+          from src.metrics import paired_stats
+          n=2750;r=np.random.default_rng(123)
+          idx=r.integers(0,n,(10000,n));ref_idx=r.integers(0,n,(10000,n))
+          w=r.normal(25,2,(n,50));ref=r.normal(25,1,n)
+          t=time.monotonic();print('survival',bootstrap_survival(w,ref,idx,ref_idx),flush=True);s=time.monotonic()-t
+          t=time.monotonic()
+          for _ in range(10):paired_stats(r.normal(size=n).tolist(),idx)
+          p=(time.monotonic()-t)/10
+          print('estimated pooled bootstrap seconds',48*s+2114*p,flush=True)
+          assert 48*s+2114*p<15000
+          PY
+      - name: Archive and verify technical readiness
+        run: |
+          tar -cf pooled-readiness.tar -C results/pooled .
+          sha256sum pooled-readiness.tar chunk-1.tar chunk-6.tar > SHA256SUMS
+          tag="readiness-${{ github.run_id }}"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Technical readiness seeds 1–10" --notes "Technical only; no Main seeds" pooled-readiness.tar chunk-1.tar chunk-6.tar SHA256SUMS
+          mkdir readback
+          gh release download "$tag" -D readback
+          (cd readback && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: readiness-summary
+          path: |
+            results/pooled/
+            recovery-*.log
+            SHA256SUMS
