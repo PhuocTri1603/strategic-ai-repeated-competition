@@ -1,0 +1,54 @@
+name: Independent Pilot statistics audit only
+on:
+  push:
+    paths:
+      - '.github/workflows/audit-pilot-statistics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.4.6 scipy==1.17.1
+      - run: |
+          gh release download pilot-3a-v1.0.0 -p pilot3a-15850336711.zip
+          echo '042fe1b02b92f909c9a0e856ee2d8bb7b46ce3c68de91697029ef46f5ad33f14  pilot3a-15850336711.zip' | sha256sum -c
+          unzip -p pilot3a-15850336711.zip summaries.tar | tar -xf -
+          python - <<'PY'
+          import csv,gzip,math,statistics
+          import numpy as np
+          from scipy.stats import t
+          def read(p):
+              with gzip.open(p,'rt') as f:return list(csv.DictReader(f))
+          c=read('contrasts.csv.gz'); s=read('statistics.csv.gz')
+          assert len(c)==2400 and len(s)==66
+          idx=np.random.default_rng(20261204).integers(0,100,(10000,100))
+          families={}; errors={}
+          def check(k,a,b):
+              if a is None: assert b=='';return
+              b=float(b);assert math.isclose(a,b,rel_tol=1e-10,abs_tol=1e-10),(k,a,b)
+              errors[k]=max(errors.get(k,0),abs(a-b))
+          for r in s:
+              rows=sorted([x for x in c if x['opponent']==r['opponent'] and x['K']==r['K']],key=lambda x:int(x['seed']))
+              assert [int(x['seed']) for x in rows]==list(range(1001,1101))
+              x=[float(z[r['contrast']]) for z in rows];m=statistics.mean(x);sd=statistics.stdev(x);se=sd/10
+              half=t.ppf(.975,99)*se;p=2*t.sf(abs(m/se),99) if se else None
+              lo,hi=np.quantile(np.asarray(x)[idx].mean(axis=1),[.025,.975])
+              for k,v in dict(mean=m,sd=sd,se=se,lo=m-half,hi=m+half,p=p,bootstrap_lo=lo,bootstrap_hi=hi,required_n=math.ceil((1.96*sd/10)**2)).items():check(k,v,r[k])
+              families.setdefault(r['family'],[]).append((p,r))
+          assert sorted(map(len,families.values()))==[6,12,12,36]
+          for g in families.values():
+              prev=0
+              for i,(p,r) in enumerate(sorted((z for z in g if z[0] is not None),key=lambda z:z[0])):
+                  prev=max(prev,min(1,(len(g)-i)*p));check('holm_p',prev,r['holm_p'])
+              for p,r in g:
+                  if p is None:check('holm_p',None,r['holm_p'])
+          print('PASS 66 contrasts',errors)
+          PY
