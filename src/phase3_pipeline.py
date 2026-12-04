@@ -7,6 +7,12 @@ from src.metrics import *
 from src.metrics import policy
 FIELDS="seed opponent origin_H current_H branch absolute_round post_round previous_state focal_action opponent_action focal_profit opponent_profit".split()
 
+def expected_rows(name):
+    if name.endswith(".checkpoints.csv.gz"): return 5
+    if name.startswith("reference/"): return 20000
+    if name.startswith(("pre/","post/")): return 10000
+    return {"metrics.csv.gz":1920,"contrasts.csv.gz":240,"references.csv.gz":120,"events.csv.gz":480,"statistics.csv.gz":66,"survival.csv.gz":48}.get(name)
+
 class Store:
     def __init__(self,root):
         self.root=Path(root); self.root.mkdir(parents=True,exist_ok=True)
@@ -24,6 +30,8 @@ class Store:
             rows=list(csv.DictReader(f))
         keys=[tuple(r[k] for k in entry["keys"]) for r in rows]
         assert len(rows)==entry["rows"]==len(set(keys))
+        expected=expected_rows(name)
+        if expected is not None: assert len(rows)==entry["expected_rows"]==expected
     def write(self,name,fields,rows,keys):
         p=self.root/name;p.parent.mkdir(parents=True,exist_ok=True)
         tmp=p.with_suffix(".tmp");seen=set();n=0
@@ -32,7 +40,9 @@ class Store:
             for row in rows:
                 key=tuple(row[fields.index(k)] for k in keys)
                 assert key not in seen;seen.add(key);w.writerow(row);n+=1
-        entry=dict(bytes=tmp.stat().st_size,sha256=hashlib.sha256(tmp.read_bytes()).hexdigest(),rows=n,expected_rows=n,keys=keys)
+        expected=expected_rows(name)
+        if expected is not None: assert n==expected
+        entry=dict(bytes=tmp.stat().st_size,sha256=hashlib.sha256(tmp.read_bytes()).hexdigest(),rows=n,expected_rows=n if expected is None else expected,keys=keys)
         if name in self.meta["files"]:
             assert entry==self.meta["files"][name];tmp.unlink()
         else:
@@ -45,6 +55,18 @@ def snap(m):
     return dict(state=m.state,t=m.t,focal_q=m.focal.q,opponent_q=m.opponent.q if m.opponent.name=="Q-learning" else None,focal_counts=m.focal.counts,opponent_counts=m.opponent.counts,focal_policy=policy(m.focal),opponent_policy=policy(m.opponent))
 
 def trajectory(store,path,m,seed,op,origin,h,label,n):
+    cp_path=path.replace(".csv.gz",".checkpoints.csv.gz")
+    if path in store.meta["files"] and cp_path in store.meta["files"]:
+        with gzip.open(store.root/path,"rt") as f:
+            trace=[(int(r["focal_action"]),int(r["opponent_action"]),float(r["focal_profit"]),float(r["opponent_profit"])) for r in csv.DictReader(f)]
+        with gzip.open(store.root/cp_path,"rt") as f:
+            cp={int(r["k"]):json.loads(r["snapshot"]) for r in csv.DictReader(f)}
+        if n==10000:
+            end=cp[n];m.state=tuple(end["state"]);m.t=end["t"]
+            m.focal.q=end["focal_q"];m.focal.counts=end["focal_counts"]
+            if end["opponent_q"] is not None: m.opponent.q=end["opponent_q"]
+            m.opponent.counts=end["opponent_counts"]
+        return trace,cp
     rows=[]; trace=[]; checkpoints=[]; start=m.t
     checkpoints.append((0,json.dumps(snap(m))))
     for k in range(1,n+1):
