@@ -4,10 +4,10 @@ from src.phase3_pipeline import policy
 import numpy as np
 import sys
 SEEDS=list(range(2001,4751))
-def chunk(root, first):
-    seeds=list(range(first,min(first+100,4751)))
-    assert first in range(2001,4751,100)
-    n=len(seeds); store=Store(root,seeds); store.meta["stage"]="main"; store.simulated=0; store.recovered=0
+def chunk(root, first, technical=False):
+    assert first in (1,6) if technical else first in range(2001,4751,100)
+    seeds=list(range(first,first+5)) if technical else list(range(first,min(first+100,4751)))
+    n=len(seeds); store=Store(root,seeds); store.meta["stage"]="readiness" if technical else "main"; store.simulated=0; store.recovered=0
     metrics_rows=[]; contrast_rows=[]; windows={}; refs={}; diagnostics=[]
     for seed in seeds:
         for op in OPPONENTS:
@@ -49,8 +49,8 @@ def chunk(root, first):
     for name,e in store.meta["files"].items(): store.verify(name,e)
     store.meta["complete"]=True;store.save()
     print(json.dumps(dict(seeds=seeds,simulated=store.simulated,recovered=store.recovered)))
-def pool(root, chunks):
-    seeds=SEEDS;n=len(seeds);store=Store(root,seeds);store.meta["stage"]="main-pooled"
+def pool(root, chunks, technical=False):
+    seeds=list(range(1,11)) if technical else SEEDS;n=len(seeds);store=Store(root,seeds);store.meta["stage"]="main-pooled"
     metrics_rows=[];contrast_rows=[];windows={};refs={};diagnostics=[]
     cf="opponent seed K A0 A1 A2 A3 C_up C_down C_asym raw_direction".split()
     mf="scenario opponent seed branch K profit per_cycle adoption RI M1_initial M1 TLR direct adaptation total suitability".split()
@@ -58,7 +58,7 @@ def pool(root, chunks):
     def read(p):
         with gzip.open(p,"rt") as f: return list(csv.DictReader(f))
     for p in sorted(map(Path,chunks)):
-        m=json.loads((p/"manifest.json").read_text());assert m["complete"] and m["stage"]=="main"
+        m=json.loads((p/"manifest.json").read_text());assert m["complete"] and m["stage"]==("readiness" if technical else "main")
         assert m["source_commit"]==store.meta["source_commit"]
         seen.extend(m["seeds"])
         for name in ("metrics","contrasts","references","diagnostics","windows"):
@@ -88,7 +88,7 @@ def pool(root, chunks):
                     group.append(dict(family=family,opponent=op,K=k,contrast=col,**paired_stats(x,idx)))
         for row,p in zip(group,holm([r["p"] for r in group])):row["holm_p"]=p
         stats.extend(group)
-    for r in stats: r["required_n"]=ceil((1.96*r["sd"]/100)**2)
+    for r in stats: r["required_n"]=ceil((1.96*r["sd"]/(10 if technical else 100))**2)
     store.write("statistics.csv.gz",list(stats[0]),[tuple(r.values()) for r in stats],["family","opponent","K","contrast"])
     surv=[]; ref_idx=np.random.default_rng(20261205).integers(0,n,(10000,n))
     for a in SCENARIOS:
@@ -117,6 +117,8 @@ def pool(root, chunks):
     for name,e in store.meta["files"].items():store.verify(name,e)
     store.meta["complete"]=True;store.save()
 if __name__=="__main__":
-    if sys.argv[1]=="chunk": chunk(sys.argv[2],int(sys.argv[3]))
+    if sys.argv[1]=="technical-chunk": chunk(sys.argv[2],int(sys.argv[3]),True)
+    elif sys.argv[1]=="technical-pool": pool(sys.argv[2],sys.argv[3:],True)
+    elif sys.argv[1]=="chunk": chunk(sys.argv[2],int(sys.argv[3]))
     elif sys.argv[1]=="pool": pool(sys.argv[2],sys.argv[3:])
     else: raise ValueError("unknown mode")
