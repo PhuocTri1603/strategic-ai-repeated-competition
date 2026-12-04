@@ -9,6 +9,13 @@ def policy(agent):
         return tuple(float(fixed(agent.name,s)) for s in STATES)
     return tuple(.5 if c==d else .975 if d>c else .025 for c,d in agent.q)
 
+def greedy_set(row):
+    return tuple(i for i,v in enumerate(row) if v==max(row))
+
+def greedy_stability(old_q,new_q):
+    if len(old_q)!=4 or len(new_q)!=4: raise ValueError("four states required")
+    return sum(greedy_set(a)==greedy_set(b) for a,b in zip(old_q,new_q))/4
+
 def distance(p,q):
     return fsum(abs(a-b) for a,b in zip(p,q))/4
 
