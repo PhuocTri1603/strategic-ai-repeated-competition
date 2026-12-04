@@ -37,5 +37,51 @@ class EngineTests(unittest.TestCase):
         b=[(0,0,1.,1.)]*10000
         self.assertEqual(metrics(3,"Q-learning",(0,0),a,b)[1000],{"ERE":1000.})
 
+    def test_phase1_csv(self):
+        import csv
+        from pathlib import Path
+        root=Path(__file__).resolve().parents[1]/"results"/"analytical"
+        with (root/"dbr_values.csv").open(newline="") as f:
+            values=list(csv.DictReader(f))
+        with (root/"dbr_policies.csv").open(newline="") as f:
+            policies=list(csv.DictReader(f))
+        self.assertEqual(len(values),128)
+        self.assertEqual(len(policies),32)
+        lookup={(int(r["H"]),r["opponent_policy"],r["initial_state"]):r for r in values}
+        self.assertEqual(len(lookup),128)
+        self.assertEqual(len({(r["H"],r["opponent_policy"]) for r in policies}),32)
+        for r in policies:
+            h=int(r["H"]); op=r["opponent_policy"]
+            labels=("CC","CD","DC","DD")
+            exact=tuple(F(r["V_"+s+"_exact"]) for s in labels)
+            v=infinite_dbr(h,op)
+            for i,s in enumerate(labels):
+                self.assertEqual(exact[i],F(lookup[h,op,s]["dbr_value_exact"]))
+                self.assertAlmostEqual(v[i],float(exact[i]),places=8)
+                b=opponent_action(op,STATES[i])
+                scores=[payoff(h,a,b)+F(19,20)*exact[STATES.index((a,b))] for a in (0,1)]
+                self.assertEqual(max(scores),exact[i])
+                expected={x for x in r["opt_action_"+s] if x in "CD"}
+                self.assertEqual(expected,{"CD"[a] for a in (0,1) if scores[a]==exact[i]})
+                self.assertIn(r["representative_best_policy"][i],expected)
+                self.assertEqual(expected,{x for x in lookup[h,op,s]["optimal_action_at_state"] if x in "CD"})
+            from itertools import product
+            optimal={"".join(p) for p in product("CD",repeat=4)
+                     if all(payoff(h,"CD".index(p[i]),opponent_action(op,s))
+                         +F(19,20)*exact[STATES.index(("CD".index(p[i]),opponent_action(op,s)))]==exact[i]
+                         for i,s in enumerate(STATES))}
+            import re
+            self.assertEqual(optimal,set(re.findall(r"[CD]{4}",r["all_global_optimal_policies"])))
+            previous=(0.,)*4
+            for k in HORIZONS:
+                w=finite_dbr_vector(h,op,k)
+                bound=max(PAY[h,a,b] for a,b in STATES)*GAMMA**k/(1-GAMMA)
+                for i in range(4):
+                    self.assertGreaterEqual(w[i]+1e-8,previous[i])
+                    self.assertGreaterEqual(float(exact[i])+1e-8,w[i])
+                    self.assertLessEqual(float(exact[i])-w[i],bound+1e-8)
+                previous=w
+        print("DBR: 128 infinite values, 32 global policy profiles, 512 finite horizon bounds PASS")
+
 if __name__=="__main__":
     unittest.main()
