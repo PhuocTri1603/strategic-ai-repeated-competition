@@ -1,0 +1,37 @@
+name: Archive Pilot 3A only
+on:
+  push:
+    paths:
+      - '.github/workflows/archive-pilot3a.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download exact original artifact and verify
+        run: |
+          gh api /repos/$GH_REPO/actions/artifacts/15850336711/zip > pilot3a-15850336711.zip
+          echo '042fe1b02b92f909c9a0e856ee2d8bb7b46ce3c68de91697029ef46f5ad33f14  pilot3a-15850336711.zip' > pilot3a.zip.sha256
+          sha256sum -c pilot3a.zip.sha256
+          unzip -tq pilot3a-15850336711.zip
+          unzip -p pilot3a-15850336711.zip SHA256SUMS > SHA256SUMS
+          unzip -p pilot3a-15850336711.zip precision.json > precision.json
+          unzip -p pilot3a-15850336711.zip summaries.tar > summaries.tar
+      - name: Preserve verified Pilot in GitHub Release
+        run: |
+          tag=pilot-3a-v1.0.0
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target ae1817a9625ae8efb70bb3dd23f02ec268b9a594 --title 'Pilot 3A verified research archive' --notes 'Seeds 1001–1100; original artifact 15850336711. Pilot only; no Main execution. Original ZIP SHA256 verified before upload.'
+          fi
+          gh release upload "$tag" pilot3a-15850336711.zip pilot3a.zip.sha256 SHA256SUMS precision.json summaries.tar
+          mkdir readback
+          gh release download "$tag" --pattern 'pilot3a-15850336711.zip' --dir readback
+          (cd readback && sha256sum -c ../pilot3a.zip.sha256)
+          gh release view "$tag" --json url,assets
