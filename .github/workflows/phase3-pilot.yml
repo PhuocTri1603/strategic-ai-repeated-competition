@@ -1,0 +1,58 @@
+name: Phase 3 Pilot 3A
+on:
+  push:
+    paths:
+      - '.github/workflows/phase3-pilot.yml'
+  workflow_dispatch:
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.4.6 scipy==1.17.1
+      - run: python -m unittest discover -s tests -v
+      - run: python -m src.phase3_pipeline results/pilot --pilot
+      - name: Verify and package ten-seed batches
+        run: |
+          python - <<'PY'
+          import pathlib,tarfile,json,hashlib,re,csv,gzip,math,statistics
+          root=pathlib.Path('results/pilot')
+          m=json.loads((root/'manifest.json').read_text())
+          assert m['complete'] and m['seeds']==list(range(1001,1101))
+          assert len(m['files'])==14408
+          out=pathlib.Path('packaged');out.mkdir()
+          groups={i:[] for i in range(10)}
+          summary=[]
+          for name,e in m['files'].items():
+              assert hashlib.sha256((root/name).read_bytes()).hexdigest()==e['sha256']
+              match=re.search(r'seed=(\d+)',name)
+              if match: groups[(int(match[1])-1001)//10].append(name)
+              else: summary.append(name)
+          for i,names in groups.items():
+              assert len(names)==1440
+              with tarfile.open(out/f'seeds-{1001+i*10}-{1010+i*10}.tar','w') as t:
+                  for name in sorted(names): t.add(root/name,arcname=name)
+          with tarfile.open(out/'summaries.tar','w') as t:
+              for name in summary+['manifest.json']: t.add(root/name,arcname=name)
+          with gzip.open(root/'contrasts.csv.gz','rt') as f: rows=list(csv.DictReader(f))
+          report=[]
+          for op in sorted({r['opponent'] for r in rows}):
+              for col in ('A1','A2'):
+                  x=[float(r[col]) for r in rows if r['opponent']==op and r['K']=='1000']
+                  assert len(x)==100
+                  sd=statistics.stdev(x);report.append(dict(opponent=op,contrast=col,s_D=sd,N_required=math.ceil((1.96*sd/10)**2)))
+          result=dict(primary=report,proposed_main_N=max(1000,max(r['N_required'] for r in report)))
+          (out/'precision.json').write_text(json.dumps(result,indent=2))
+          print(json.dumps(result))
+          with (out/'SHA256SUMS').open('w') as f:
+              for p in sorted(out.glob('*.tar')): f.write(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n')
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: phase3-pilot
+          path: packaged/
+          retention-days: 14
