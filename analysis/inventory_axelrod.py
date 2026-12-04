@@ -46,7 +46,7 @@ BASELINE_SIX = [
         "dbr_eligible": "true",
     },
     {
-        "strategy_name": "WSLS",
+        "strategy_name": "WinStayLoseShift",
         "strategy_origin": "axelrod_library",
         "expected_dbr_type": "deterministic",
         "dbr_eligible": "true",
