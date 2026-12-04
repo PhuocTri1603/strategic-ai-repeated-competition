@@ -1,0 +1,21 @@
+# Phase 3 pipeline — technical run audit (2026-12-04)
+
+Status: observed CI PASS for technical-only data pipeline; **not yet approved for Pilot 3A**. Source commit a1dca1d344f14b32518be34a66f03f07f0f4a151. Run https://github.com/PhuocTri1603/strategic-ai-repeated-competition/actions/runs/47319091445 job 144993617958.
+
+## Verified from GitHub Actions job log
+- Completed SUCCESS, CPython 3.12.16, NumPy 2.4.6, SciPy 1.17.1.
+- `unittest discover`: 14 tests, all PASS, 2.127 seconds. Includes Phase 1 DBR cross-check, metrics formula unit checks and manifest corruption/duplicate checks.
+- `python -m src.phase3_pipeline results/phase3/technical/47319091445`: `{"status":"PASS","seconds":80.214543379,"bytes":39163824,"shards":1446,"blocks":240,"rounds":8400000}`.
+- Artifact ID 15832116822, name `phase3-technical`, 16,893,883 bytes, SHA256 f3406f86a43116dd3621d7658b4db4031c148d193e6c0f4f2613524fbd3d9e5d, expires 2026-12-18 10:48:17 UTC.
+- Deprecation warnings remain in `actions/upload-artifact@v4`: Node.js 20 forced to Node 24, `punycode`, `url.parse()`. No observed test failure. Git branch-name init hint is informational.
+
+## Scale only (not a performance guarantee)
+Technical output 39.163824 decimal MB for 10 seeds = approximately 391.64 MB for 100 or 3.916 GB for 1000 at identical file layout and compression characteristics; upload ZIP 16.893883 MB for 10 seeds corresponds to 168.94 MB and 1.689 GB respectively. Pipeline time 80.21 sec implies idealized linear 802 sec pilot, 8021 sec main; excludes potential platform limits, artifact overhead, concurrency, queuing, bootstrap scaling, and storage costs. **No pilot or main run performed.** Shard count scales roughly 14,460 (pilot) and 144,600 (main), demanding batching.
+
+## Checks to complete before authorization
+1. Audit the output artifact's data content, manifest row-count expectations, identity and resume—not solely its successful upload. Existing manifest `expected_rows` is set from observed rows; this does not detect truncated but internally consistent files. Resume currently recomputes trajectories then compares existing shards.
+2. Audit metric implementation carefully, particularly nonstationary Q opponent, S4 integration and event-window accuracy, and add independent golden-case tests; current tests establish only their stated cases, not universal numerical validity.
+3. Implement bootstrap of independently resampled S4 reference and adaptation-lag events, RMST uncertainty, rolling-profit and statewise M1 summaries if required before pilot.
+4. Review per-round output layout against D8.1 checkpoint-only Q storage. Verify no Q is stored each round and all snapshots required are present.
+5. Resolve or explicitly accept remaining upload-artifact deprecation warnings and document storage/retention plan. Technical artifact expires after 14 days.
+6. Researcher approval is required before pilot 100 seeds; Phase 3 main experiment is separately gated. D1–D7 and Phase 2 engine unchanged.
