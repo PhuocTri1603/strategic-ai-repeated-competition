@@ -1,0 +1,88 @@
+name: Main 3B (manual activation only)
+on:
+  workflow_dispatch:
+    inputs:
+      authorization:
+        description: 'Separate activation phrase'
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: main3b
+  cancel-in-progress: false
+jobs:
+  chunks:
+    if: github.ref == 'refs/heads/main' && inputs.authorization == 'ACTIVATE-MAIN-3B-2001-4750'
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        first: [2001, 2101, 2201, 2301, 2401, 2501, 2601, 2701, 2801, 2901, 3001, 3101, 3201, 3301, 3401, 3501, 3601, 3701, 3801, 3901, 4001, 4101, 4201, 4301, 4401, 4501, 4601, 4701]
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FIRST: ${{ matrix.first }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.4.6 scipy==1.17.1
+      - run: python -m unittest discover -s tests -v
+      - name: Restore verified completed ten-seed batches or compute missing data
+        run: |
+          python -m src.phase3_main chunk results/chunk "$FIRST"
+      - name: Package ten-seed batches and summary
+        run: |
+          python - <<'PY'
+          import pathlib,tarfile,json,hashlib,re
+          root=pathlib.Path('results/chunk'); out=pathlib.Path('packaged');out.mkdir()
+          m=json.loads((root/'manifest.json').read_text());assert m['complete']
+          groups={};summary=[]
+          for name,e in m['files'].items():
+              assert hashlib.sha256((root/name).read_bytes()).hexdigest()==e['sha256']
+              match=re.search(r'seed=(\d+)',name)
+              if match: groups.setdefault((int(match[1])-2001)//10,[]).append(name)
+              else: summary.append(name)
+          for i,names in groups.items():
+              assert len(names)==1440
+              with tarfile.open(out/f'seeds-{2001+i*10}-{2010+i*10}.tar','w') as t:
+                  for name in sorted(names): t.add(root/name,arcname=name)
+          with tarfile.open(out/'summaries.tar','w') as t:
+              for name in summary+['manifest.json']: t.add(root/name,arcname=name)
+          with (out/'SHA256SUMS').open('w') as f:
+              for p in sorted(out.glob('*.tar')): f.write(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n')
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: main3b-chunk-${{ matrix.first }}
+          path: packaged/
+          retention-days: 14
+  pool:
+    needs: chunks
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.4.6 scipy==1.17.1
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: main3b-chunk-*
+          path: chunks
+      - name: Verify packages and pool seed-level summaries
+        run: |
+          for d in chunks/main3b-chunk-*; do
+            (cd "$d" && sha256sum -c SHA256SUMS && tar -xf summaries.tar)
+          done
+          python -m src.phase3_main pool results/pooled chunks/main3b-chunk-*
+      - uses: actions/upload-artifact@v6
+        with:
+          name: main3b-pooled
+          path: results/pooled/
+          retention-days: 14
