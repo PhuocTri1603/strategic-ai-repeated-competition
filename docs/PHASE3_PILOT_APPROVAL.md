@@ -1,0 +1,2 @@
+# Pilot 3A approval — 2026-12-04
+Researcher explicitly approves seeds 1001–1100 only, six baseline opponents, A0–A3, S1/S3 and independent S4. D1–D7, D8.1–D8.9 and Phase 2 engine unchanged. Main 3B prohibited pending independent pilot audit and approval of max(1000, maximum primary ceil((1.96*s_D/10)^2)). Technical artifact 15840531578 log verified only; independent finite DBR oracle open; rolling profit checkpoint-only. Pilot statistics pooled across all 100 seeds, not batchwise. No main execution authorized.
