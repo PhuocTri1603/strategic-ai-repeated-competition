@@ -66,7 +66,9 @@ def trajectory(store,path,m,seed,op,origin,h,label,n):
             m.focal.q=end["focal_q"];m.focal.counts=end["focal_counts"]
             if end["opponent_q"] is not None: m.opponent.q=end["opponent_q"]
             m.opponent.counts=end["opponent_counts"]
+        store.recovered=getattr(store,'recovered',0)+1
         return trace,cp
+    store.simulated=getattr(store,'simulated',0)+n
     rows=[]; trace=[]; checkpoints=[]; start=m.t
     checkpoints.append((0,json.dumps(snap(m))))
     for k in range(1,n+1):
@@ -88,9 +90,9 @@ def bootstrap_survival(w, reference, idx, ref_idx):
     sampled=np.take_along_axis(times,idx,axis=1)
     return tuple(float(x) for x in np.quantile(sampled.mean(axis=1),[.025,.975]))
 
-def run(root):
+def run(root, recovery=False):
     import numpy as np
-    start=time.monotonic();store=Store(root); metrics_rows=[]; contrast_rows=[]; windows={}; refs={}; diagnostics=[]
+    start=time.monotonic();store=Store(root); original=dict(store.meta['files']); store.recovered=0; store.simulated=0; metrics_rows=[]; contrast_rows=[]; windows={}; refs={}; diagnostics=[]
     for seed in range(1,11):
         for op in OPPONENTS:
             pre={}; ref={}
@@ -113,7 +115,7 @@ def run(root):
                         d,ad,total=decomposition(origin,h,old,new,p.state,k)
                         regret=tlr(h,op,p.state,rewards[:k]);assert regret is None or regret>=-1e-8
                         suitability=None if op=="Q-learning" else (benchmark(h,op,k)[STATES.index(p.state)]-frozen(h,*old,p.state,k,GAMMA))-(benchmark(origin,op,k)[STATES.index(p.state)]-frozen(origin,*old,p.state,k,GAMMA))
-                        diagnostics.append((a,op,seed,label,k,*[abs(x-y) for x,y in zip(old[0],new[0])],sum(x==y for x,y in zip(old[0],new[0]))/4,fsum(rewards[max(0,k-200):k])/min(k,200)))
+                        diagnostics.append((a,op,seed,label,k,*[abs(x-y) for x,y in zip(old[0],new[0])],greedy_stability(p.focal.q,cp[k]["focal_q"]),fsum(rewards[max(0,k-200):k])/min(k,200)))
                         profit=fsum(rewards[:k]);industry=fsum(x[2]+x[3] for x in t[:k])/(2*k)
                         metrics_rows.append((a,op,seed,label,k,profit,profit/(h*k),fsum(x[0] for x in t[:k])/k,(industry-PAY[h,1,1])/(PAY[h,0,0]-PAY[h,1,1]),distance(old[0],cp[0]["focal_policy"]),distance(old[0],new[0]),regret,d,ad,total,suitability))
                 for k in HORIZONS:e[a,k]=ere([x[2] for x in traces["S1"][:k]],[x[2] for x in traces["S3"][:k]])
@@ -166,7 +168,9 @@ def run(root):
     assert len(metrics_rows)==1920 and len(contrast_rows)==240 and len(events)==480
     for name,entry in store.meta["files"].items():store.verify(name,entry)
     store.meta["complete"]=True;store.save()
-    print(json.dumps(dict(status="PASS",seconds=time.monotonic()-start,bytes=sum(p.stat().st_size for p in store.root.rglob("*") if p.is_file()),shards=len(store.meta["files"]),blocks=240,rounds=8400000)))
+    if recovery:
+        assert store.simulated==0 and store.recovered==720 and original==store.meta["files"]
+    print(json.dumps(dict(simulated_rounds=store.simulated,recovered_trajectories=store.recovered,status="PASS",seconds=time.monotonic()-start,bytes=sum(p.stat().st_size for p in store.root.rglob("*") if p.is_file()),shards=len(store.meta["files"]),blocks=240,rounds=8400000)))
 if __name__=="__main__":
     import sys
-    run(sys.argv[1])
+    run(sys.argv[1], recovery='--recovery' in sys.argv[2:])
