@@ -1,0 +1,19 @@
+name: Phase 2 technical validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/minimal_engine.py'
+      - 'tests/test_minimal_engine.py'
+      - 'experiments/technical_validation.py'
+      - '.github/workflows/phase2-technical.yml'
+jobs:
+  technical:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - run: python -m experiments.technical_validation
