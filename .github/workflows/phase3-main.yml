@@ -1,4 +1,4 @@
-name: Main 3B (manual activation only)
+name: Main 3B approved economic experiment
 on:
   push:
     paths:
@@ -6,15 +6,18 @@ on:
   workflow_dispatch:
     inputs:
       authorization:
-        description: 'Separate activation phrase'
+        description: Separate explicit activation phrase
         required: true
         type: string
+
 permissions:
   contents: write
   actions: read
+
 concurrency:
-  group: main3b
+  group: paper2-main3b
   cancel-in-progress: false
+
 jobs:
   init:
     if: >-
@@ -23,25 +26,26 @@ jobs:
        (github.event_name == 'workflow_dispatch' && inputs.authorization == 'ACTIVATE-MAIN-3B-2001-4750'))
     runs-on: ubuntu-latest
     steps:
-      - name: Prepare durable Main research Release
+      - name: Initialize durable research Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag="main3b-v1.0.0"
+          tag=main3b-v1.0.0
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --target "$GITHUB_SHA" --title "Paper 2 Main 3B - archive IN PROGRESS" --notes "Seeds 2001-4750, N=2750, 28 chunks, economic model frozen. IN PROGRESS until pooled statistical analysis and checksum verification complete."
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Paper 2 Main 3B — IN PROGRESS" --notes "N=2750; seeds 2001–4750; 28 chunks. In progress: only call complete after pooled analysis and checksum verification."
           fi
           gh release view "$tag"
+
   chunks:
     needs: init
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
         first: [2001, 2101, 2201, 2301, 2401, 2501, 2601, 2701, 2801, 2901, 3001, 3101, 3201, 3301, 3401, 3501, 3601, 3701, 3801, 3901, 4001, 4101, 4201, 4301, 4401, 4501, 4601, 4701]
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -51,37 +55,36 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: pip install numpy==2.4.6 scipy==1.17.1
-      - run: python -m unittest discover -s tests -v
-      - name: Restore verified completed chunk from Release or simulate
+      - name: Install locked statistical dependencies
+        run: pip install numpy==2.4.6 scipy==1.17.1
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Recover complete archived chunk or compute missing data
         run: |
           set -e
           tag=main3b-v1.0.0
-          mkdir -p recovered
           end=$(( FIRST + 99 ))
           if [ "$end" -gt 4750 ]; then end=4750; fi
+          mkdir -p recovered
           if gh release download "$tag" -p "main3b-$FIRST-summaries.tar" -D recovered &&
              gh release download "$tag" -p "main3b-$FIRST-SHA256SUMS" -D recovered; then
             mv "recovered/main3b-$FIRST-summaries.tar" recovered/summaries.tar
             mv "recovered/main3b-$FIRST-SHA256SUMS" recovered/SHA256SUMS
             for (( start=FIRST; start<=end; start+=10 )); do
-              to=$(( start + 9 ))
-              gh release download "$tag" -p "seeds-$start-$to.tar" -D recovered
+              finish=$(( start + 9 ))
+              gh release download "$tag" -p "seeds-$start-$finish.tar" -D recovered
             done
             (cd recovered && sha256sum -c SHA256SUMS)
             mkdir -p results/chunk
             for t in recovered/*.tar; do tar -xf "$t" -C results/chunk; done
-            echo "Restored verified complete chunk $FIRST"
-          else
-            rm -rf recovered
           fi
           python -m src.phase3_main chunk results/chunk "$FIRST"
-      - name: Package ten-seed batches and summary
+      - name: Package verified raw trajectories in ten-seed TARs
         run: |
           python - <<'PY'
           import pathlib,tarfile,json,hashlib,re
           root=pathlib.Path('results/chunk'); out=pathlib.Path('packaged');out.mkdir()
-          m=json.loads((root/'manifest.json').read_text());assert m['complete']
+          m=json.loads((root/'manifest.json').read_text());assert m['complete'] and m['stage']=='main'
           groups={};summary=[]
           for name,e in m['files'].items():
               assert hashlib.sha256((root/name).read_bytes()).hexdigest()==e['sha256']
@@ -92,37 +95,39 @@ jobs:
               assert len(names)==1440
               with tarfile.open(out/f'seeds-{2001+i*10}-{2010+i*10}.tar','w') as t:
                   for name in sorted(names): t.add(root/name,arcname=name)
+          assert len(groups)==len(m['seeds'])//10
           with tarfile.open(out/'summaries.tar','w') as t:
-              for name in summary+['manifest.json']: t.add(root/name,arcname=name)
+              for name in sorted(summary)+['manifest.json']: t.add(root/name,arcname=name)
           with (out/'SHA256SUMS').open('w') as f:
-              for p in sorted(out.glob('*.tar')): f.write(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n')
+              for p in sorted(out.glob('*.tar')):
+                  f.write(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n')
+          print('Verified archived seed groups:',len(groups))
           PY
-      - name: Archive chunk to durable Main Release with exact checksums
+      - name: Preserve chunk in GitHub Release and verify summary checksum
         run: |
           set -e
           tag=main3b-v1.0.0
           cp packaged/summaries.tar "main3b-$FIRST-summaries.tar"
           cp packaged/SHA256SUMS "main3b-$FIRST-SHA256SUMS"
-          if ! gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fxq "main3b-$FIRST-summaries.tar"; then
-            gh release upload "$tag" packaged/seeds-*.tar "main3b-$FIRST-summaries.tar" "main3b-$FIRST-SHA256SUMS"
-          fi
+          gh release upload "$tag" packaged/seeds-*.tar "main3b-$FIRST-summaries.tar" "main3b-$FIRST-SHA256SUMS" --clobber
           mkdir -p verify
           gh release download "$tag" -p "main3b-$FIRST-summaries.tar" -D verify
-          grep 'summaries.tar$' packaged/SHA256SUMS | sed "s/  summaries.tar$/  main3b-$FIRST-summaries.tar/" | (cd verify && sha256sum -c /dev/stdin)
+          (cd verify && grep 'summaries.tar$' ../packaged/SHA256SUMS | sed "s/  summaries.tar$/  main3b-$FIRST-summaries.tar/" | sha256sum -c)
+
   pool:
     needs: chunks
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: pip install numpy==2.4.6 scipy==1.17.1
-      - name: Download pooled inputs from durable Main Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: Retrieve verified 28 chunk summaries
         run: |
           set -e
           tag=main3b-v1.0.0
@@ -131,36 +136,21 @@ jobs:
             mkdir -p "$d"
             gh release download "$tag" -p "main3b-$first-summaries.tar" -D "$d"
             gh release download "$tag" -p "main3b-$first-SHA256SUMS" -D "$d"
-            (cd "$d" && grep 'summaries.tar      - name: Verify packages and pool seed-level summaries
-        run: |
-          python -m src.phase3_main pool results/pooled chunks/main3b-chunk-*
-      - name: Archive pooled Main results and close research Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+            (cd "$d" && grep 'summaries.tar$' "main3b-$first-SHA256SUMS" | sed "s/  summaries.tar$/  main3b-$first-summaries.tar/" | sha256sum -c)
+            tar -xf "$d/main3b-$first-summaries.tar" -C "$d"
+          done
+      - name: Pool all 2750 independent seeds (no averages of chunk statistics)
+        run: python -m src.phase3_main pool results/pooled chunks/main3b-chunk-*
+      - name: Archive final pooled statistics and close Release
         run: |
           set -e
           tar -cf main3b-pooled.tar -C results/pooled .
           sha256sum main3b-pooled.tar > main3b-pooled.sha256
-          gh release upload main3b-v1.0.0 main3b-pooled.tar main3b-pooled.sha256
-          mkdir -p verify-final
-          gh release download main3b-v1.0.0 -p main3b-pooled.tar -D verify-final
-          (cd verify-final && sha256sum -c ../main3b-pooled.sha256)
-          gh release edit main3b-v1.0.0 --title 'Paper 2 Main 3B - completed verified archive' --notes 'N=2750 seeds 2001-4750; 28 verified chunks; pooled 2,750-seed statistics. Raw ten-seed TARs and summaries archived. Check main3b-pooled.sha256.'
-      - uses: actions/upload-artifact@v6
-        with:
-          name: main3b-pooled
-          path: results/pooled/
-          retention-days: 14
- "main3b-$first-SHA256SUMS" | sed "s/  summaries.tar$/  main3b-$first-summaries.tar/" | sha256sum -c)
-            tar -xf "$d/main3b-$first-summaries.tar" -C "$d"
-          done
-      - name: Verify packages and pool seed-level summaries
-        run: |
-          for d in chunks/main3b-chunk-*; do
-            (cd "$d" && sha256sum -c SHA256SUMS && tar -xf summaries.tar)
-          done
-          python -m src.phase3_main pool results/pooled chunks/main3b-chunk-*
+          gh release upload main3b-v1.0.0 main3b-pooled.tar main3b-pooled.sha256 --clobber
+          mkdir verify-pooled
+          gh release download main3b-v1.0.0 -p main3b-pooled.tar -D verify-pooled
+          (cd verify-pooled && sha256sum -c ../main3b-pooled.sha256)
+          gh release edit main3b-v1.0.0 --title 'Paper 2 Main 3B — COMPLETE' --notes 'N=2750; seeds 2001–4750; 28 chunks; 275 ten-seed raw TARs; pooled statistics derived from all seeds and checksum-verified.'
       - uses: actions/upload-artifact@v6
         with:
           name: main3b-pooled
