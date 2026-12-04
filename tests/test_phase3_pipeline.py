@@ -24,6 +24,19 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(t,d+a)
     def test_holm(self):
         self.assertEqual(holm([.01,.04,.03]),[.03,.06,.06])
+    def test_reference_bootstrap(self):
+        import numpy as np
+        from src.phase3_pipeline import bootstrap_survival
+        idx=np.array([[0,1],[1,0]])
+        self.assertEqual(bootstrap_survival([[10]*50,[10]*50],[10,10],idx,idx),(600.,600.))
+        self.assertEqual(bootstrap_survival([[0]*50,[0]*50],[10,10],idx,idx),(10000.,10000.))
+    def test_expected_rows(self):
+        from src.phase3_pipeline import expected_rows
+        self.assertEqual(expected_rows("reference/H=3/x.csv.gz"),20000)
+        self.assertEqual(expected_rows("post/x.csv.gz"),10000)
+        with tempfile.TemporaryDirectory() as d:
+            s=Store(d)
+            with self.assertRaises(AssertionError):s.write("post/x.csv.gz",["id"],[(1,)],["id"])
     def test_store(self):
         with tempfile.TemporaryDirectory() as d:
             s=Store(d);s.write("x.csv.gz",["id","v"],[(1,2)],["id"])
