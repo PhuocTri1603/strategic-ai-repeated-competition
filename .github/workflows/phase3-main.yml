@@ -7,7 +7,8 @@ on:
         required: true
         type: string
 permissions:
-  contents: write
+  contents: read
+  actions: read
 concurrency:
   group: main3b
   cancel-in-progress: false
@@ -32,8 +33,14 @@ jobs:
           python-version: '3.12'
       - run: pip install numpy==2.4.6 scipy==1.17.1
       - run: python -m unittest discover -s tests -v
-      - name: Restore verified completed ten-seed batches or compute missing data
+      - name: Recover completed chunk from same run or compute missing chunk
+        id: recover
         run: |
+          if gh run download "${{ github.run_id }}" -n "main3b-chunk-$FIRST" -D recovered; then
+            (cd recovered && sha256sum -c SHA256SUMS)
+            mkdir -p results/chunk
+            for t in recovered/*.tar; do tar -xf "$t" -C results/chunk; done
+          fi
           python -m src.phase3_main chunk results/chunk "$FIRST"
       - name: Package ten-seed batches and summary
         run: |
@@ -61,6 +68,7 @@ jobs:
           name: main3b-chunk-${{ matrix.first }}
           path: packaged/
           retention-days: 14
+          overwrite: true
   pool:
     needs: chunks
     runs-on: ubuntu-latest
