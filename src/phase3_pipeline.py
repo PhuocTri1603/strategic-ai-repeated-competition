@@ -11,7 +11,7 @@ def expected_rows(name):
     if name.endswith(".checkpoints.csv.gz"): return 5
     if name.startswith("reference/"): return 20000
     if name.startswith(("pre/","post/")): return 10000
-    return {"metrics.csv.gz":1920,"contrasts.csv.gz":240,"references.csv.gz":120,"events.csv.gz":480,"statistics.csv.gz":66,"survival.csv.gz":48}.get(name)
+    return {"metrics.csv.gz":1920,"contrasts.csv.gz":240,"references.csv.gz":120,"events.csv.gz":480,"statistics.csv.gz":66,"survival.csv.gz":48,"diagnostics.csv.gz":1920,"secondary.csv.gz":2048}.get(name)
 
 class Store:
     def __init__(self,root):
@@ -77,9 +77,20 @@ def trajectory(store,path,m,seed,op,origin,h,label,n):
     store.write(path.replace(".csv.gz",".checkpoints.csv.gz"),["k","snapshot"],checkpoints,["k"])
     return trace,dict((k,json.loads(v)) for k,v in checkpoints)
 
+def bootstrap_survival(w, reference, idx, ref_idx):
+    import numpy as np
+    w=np.asarray(w); reference=np.asarray(reference)
+    targets=reference[ref_idx].mean(axis=1)
+    if np.any(targets<=0): return None,None
+    good=np.abs(w[None,:,:]-targets[:,None,None])<=.05*targets[:,None,None]
+    hit=good[:,:,:-2]&good[:,:,1:-1]&good[:,:,2:]
+    times=np.where(hit.any(axis=2),(hit.argmax(axis=2)+3)*200,10000)
+    sampled=np.take_along_axis(times,idx,axis=1)
+    return tuple(float(x) for x in np.quantile(sampled.mean(axis=1),[.025,.975]))
+
 def run(root):
     import numpy as np
-    start=time.monotonic();store=Store(root); metrics_rows=[]; contrast_rows=[]; windows={}; refs={}
+    start=time.monotonic();store=Store(root); metrics_rows=[]; contrast_rows=[]; windows={}; refs={}; diagnostics=[]
     for seed in range(1,11):
         for op in OPPONENTS:
             pre={}; ref={}
@@ -102,6 +113,7 @@ def run(root):
                         d,ad,total=decomposition(origin,h,old,new,p.state,k)
                         regret=tlr(h,op,p.state,rewards[:k]);assert regret is None or regret>=-1e-8
                         suitability=None if op=="Q-learning" else (benchmark(h,op,k)[STATES.index(p.state)]-frozen(h,*old,p.state,k,GAMMA))-(benchmark(origin,op,k)[STATES.index(p.state)]-frozen(origin,*old,p.state,k,GAMMA))
+                        diagnostics.append((a,op,seed,label,k,*[abs(x-y) for x,y in zip(old[0],new[0])],sum(x==y for x,y in zip(old[0],new[0]))/4,fsum(rewards[max(0,k-200):k])/min(k,200)))
                         profit=fsum(rewards[:k]);industry=fsum(x[2]+x[3] for x in t[:k])/(2*k)
                         metrics_rows.append((a,op,seed,label,k,profit,profit/(h*k),fsum(x[0] for x in t[:k])/k,(industry-PAY[h,1,1])/(PAY[h,0,0]-PAY[h,1,1]),distance(old[0],cp[0]["focal_policy"]),distance(old[0],new[0]),regret,d,ad,total,suitability))
                 for k in HORIZONS:e[a,k]=ere([x[2] for x in traces["S1"][:k]],[x[2] for x in traces["S3"][:k]])
@@ -128,13 +140,29 @@ def run(root):
         for row,p in zip(group,holm([r["p"] for r in group])):row["holm_p"]=p
         stats.extend(group)
     store.write("statistics.csv.gz",list(stats[0]),[tuple(r.values()) for r in stats],["family","opponent","K","contrast"])
-    surv=[]
+    surv=[]; ref_idx=np.random.default_rng(20261205).integers(0,10,(10000,10))
     for a in SCENARIOS:
         for op in OPPONENTS:
             for label in ("S1","S3"):
                 es=[(r[4],r[5]) for r in events if r[0]==a and r[1]==op and r[3]==label]
-                curve,rmst=survival(es);surv.append((a,op,label,rmst,json.dumps(curve)))
-    store.write("survival.csv.gz",["scenario","opponent","branch","RMST","curve"],surv,["scenario","opponent","branch"])
+                curve,rmst=survival(es)
+                lo,hi=bootstrap_survival([windows[a,op,r,label] for r in range(1,11)],[refs[SCENARIOS[a][1],op,r] for r in range(1,11)],idx,ref_idx)
+                surv.append((a,op,label,rmst,lo,hi,json.dumps(curve)))
+    store.write("survival.csv.gz",["scenario","opponent","branch","RMST","lo","hi","curve"],surv,["scenario","opponent","branch"])
+    store.write("diagnostics.csv.gz","scenario opponent seed branch K distance_CC distance_CD distance_DC distance_DD greedy_stability trailing_profit".split(),diagnostics,["scenario","opponent","seed","branch","K"])
+    secondary=[]
+    mf="scenario opponent seed branch K profit per_cycle adoption RI M1_initial M1 TLR direct adaptation total suitability".split()
+    for a in SCENARIOS:
+        for op in OPPONENTS:
+            for k in HORIZONS:
+                for label in ("S1","S3"):
+                    rows=[r for r in metrics_rows if r[:2]==(a,op) and r[3:5]==(label,k)]
+                    for j in range(5,len(mf)):
+                        x=[r[j] for r in rows]
+                        if any(v is None for v in x): continue
+                        z=paired_stats(x,idx)
+                        secondary.append((a,op,label,k,mf[j],z["mean"],z["bootstrap_lo"],z["bootstrap_hi"]))
+    store.write("secondary.csv.gz","scenario opponent branch K metric mean lo hi".split(),secondary,["scenario","opponent","branch","K","metric"])
     assert len(metrics_rows)==1920 and len(contrast_rows)==240 and len(events)==480
     for name,entry in store.meta["files"].items():store.verify(name,entry)
     store.meta["complete"]=True;store.save()
