@@ -7,18 +7,20 @@ from src.metrics import *
 from src.metrics import policy
 FIELDS="seed opponent origin_H current_H branch absolute_round post_round previous_state focal_action opponent_action focal_profit opponent_profit".split()
 
-def expected_rows(name):
+def expected_rows(name, n=10):
     if name.endswith(".checkpoints.csv.gz"): return 5
     if name.startswith("reference/"): return 20000
     if name.startswith(("pre/","post/")): return 10000
-    return {"metrics.csv.gz":1920,"contrasts.csv.gz":240,"references.csv.gz":120,"events.csv.gz":480,"statistics.csv.gz":66,"survival.csv.gz":48,"diagnostics.csv.gz":1920,"secondary.csv.gz":2048}.get(name)
+    return {"metrics.csv.gz":192*n,"contrasts.csv.gz":24*n,"references.csv.gz":12*n,"events.csv.gz":48*n,"statistics.csv.gz":66,"survival.csv.gz":48,"diagnostics.csv.gz":192*n,"secondary.csv.gz":2048}.get(name)
 
 class Store:
-    def __init__(self,root):
+    def __init__(self,root,seeds=range(1,11)):
+        self.seeds=list(seeds)
         self.root=Path(root); self.root.mkdir(parents=True,exist_ok=True)
         self.path=self.root/"manifest.json"
-        self.meta=json.loads(self.path.read_text()) if self.path.exists() else dict(schema=1,stage="technical",source_commit=os.getenv("GITHUB_SHA","local"),spec_blob="6246251053008bc359f05f7734f45630d75e6c6b",python=platform.python_version(),platform=platform.platform(),seeds=list(range(1,11)),namespaces=["baseline","S4","bootstrap"],parameters=dict(m=8,B=1,d=1,F=10,alpha=.1,gamma=.95,epsilon=.05),files={},complete=False)
+        self.meta=json.loads(self.path.read_text()) if self.path.exists() else dict(schema=1,stage="pilot" if self.seeds[0]==1001 else "technical",source_commit=os.getenv("GITHUB_SHA","local"),spec_blob="6246251053008bc359f05f7734f45630d75e6c6b",python=platform.python_version(),platform=platform.platform(),seeds=self.seeds,namespaces=["baseline","S4","bootstrap"],parameters=dict(m=8,B=1,d=1,F=10,alpha=.1,gamma=.95,epsilon=.05),files={},complete=False)
         if self.meta["source_commit"]!=os.getenv("GITHUB_SHA","local"): raise ValueError("commit mismatch")
+        assert self.meta["seeds"]==self.seeds
         for name,entry in self.meta["files"].items(): self.verify(name,entry)
     def save(self):
         tmp=self.path.with_suffix(".tmp");tmp.write_text(json.dumps(self.meta,indent=2));tmp.replace(self.path)
@@ -30,7 +32,7 @@ class Store:
             rows=list(csv.DictReader(f))
         keys=[tuple(r[k] for k in entry["keys"]) for r in rows]
         assert len(rows)==entry["rows"]==len(set(keys))
-        expected=expected_rows(name)
+        expected=expected_rows(name,len(self.seeds))
         if expected is not None: assert len(rows)==entry["expected_rows"]==expected
     def write(self,name,fields,rows,keys):
         p=self.root/name;p.parent.mkdir(parents=True,exist_ok=True)
@@ -40,7 +42,7 @@ class Store:
             for row in rows:
                 key=tuple(row[fields.index(k)] for k in keys)
                 assert key not in seen;seen.add(key);w.writerow(row);n+=1
-        expected=expected_rows(name)
+        expected=expected_rows(name,len(self.seeds))
         if expected is not None: assert n==expected
         entry=dict(bytes=tmp.stat().st_size,sha256=hashlib.sha256(tmp.read_bytes()).hexdigest(),rows=n,expected_rows=n if expected is None else expected,keys=keys)
         if name in self.meta["files"]:
@@ -84,16 +86,20 @@ def bootstrap_survival(w, reference, idx, ref_idx):
     w=np.asarray(w); reference=np.asarray(reference)
     targets=reference[ref_idx].mean(axis=1)
     if np.any(targets<=0): return None,None
-    good=np.abs(w[None,:,:]-targets[:,None,None])<=.05*targets[:,None,None]
-    hit=good[:,:,:-2]&good[:,:,1:-1]&good[:,:,2:]
-    times=np.where(hit.any(axis=2),(hit.argmax(axis=2)+3)*200,10000)
-    sampled=np.take_along_axis(times,idx,axis=1)
-    return tuple(float(x) for x in np.quantile(sampled.mean(axis=1),[.025,.975]))
+    means=[]
+    for i in range(0,len(idx),100):
+        t=targets[i:i+100,None,None]
+        good=np.abs(w[None,:,:]-t)<=.05*t
+        hit=good[:,:,:-2]&good[:,:,1:-1]&good[:,:,2:]
+        times=np.where(hit.any(axis=2),(hit.argmax(axis=2)+3)*200,10000)
+        means.extend(np.take_along_axis(times,idx[i:i+100],axis=1).mean(axis=1))
+    return tuple(float(x) for x in np.quantile(means,[.025,.975]))
 
-def run(root, recovery=False):
+def run(root, recovery=False, pilot=False):
+    seeds=list(range(1001,1101) if pilot else range(1,11)); n=len(seeds)
     import numpy as np
-    start=time.monotonic();store=Store(root); original=dict(store.meta['files']); store.recovered=0; store.simulated=0; metrics_rows=[]; contrast_rows=[]; windows={}; refs={}; diagnostics=[]
-    for seed in range(1,11):
+    start=time.monotonic();store=Store(root,seeds); original=dict(store.meta['files']); store.recovered=0; store.simulated=0; metrics_rows=[]; contrast_rows=[]; windows={}; refs={}; diagnostics=[]
+    for seed in seeds:
         for op in OPPONENTS:
             pre={}; ref={}
             for h in (3,4):
@@ -128,10 +134,10 @@ def run(root, recovery=False):
     store.write("references.csv.gz",["H","opponent","seed","profit"],[(*k,v) for k,v in refs.items()],["H","opponent","seed"])
     events=[]
     for (a,op,seed,label),w in windows.items():
-        h=SCENARIOS[a][1];ref=fsum(refs[h,op,r] for r in range(1,11))/10
+        h=SCENARIOS[a][1];ref=fsum(refs[h,op,r] for r in seeds)/n
         events.append((a,op,seed,label,*event(w,ref)))
     store.write("events.csv.gz",["scenario","opponent","seed","branch","time","event"],events,["scenario","opponent","seed","branch"])
-    rng=np.random.default_rng(20261204);idx=rng.integers(0,10,(10000,10)); stats=[]
+    rng=np.random.default_rng(20261204);idx=rng.integers(0,n,(10000,n)); stats=[]
     for family,ks,cols in [("primary",[1000],["A1","A2"]),("secondary_control",[1000],["C_up","C_down"]),("secondary_direction",[1000],["C_asym"]),("exploratory",[100,5000,10000],["A1","A2"])]:
         group=[]
         for op in OPPONENTS:
@@ -142,13 +148,13 @@ def run(root, recovery=False):
         for row,p in zip(group,holm([r["p"] for r in group])):row["holm_p"]=p
         stats.extend(group)
     store.write("statistics.csv.gz",list(stats[0]),[tuple(r.values()) for r in stats],["family","opponent","K","contrast"])
-    surv=[]; ref_idx=np.random.default_rng(20261205).integers(0,10,(10000,10))
+    surv=[]; ref_idx=np.random.default_rng(20261205).integers(0,n,(10000,n))
     for a in SCENARIOS:
         for op in OPPONENTS:
             for label in ("S1","S3"):
                 es=[(r[4],r[5]) for r in events if r[0]==a and r[1]==op and r[3]==label]
                 curve,rmst=survival(es)
-                lo,hi=bootstrap_survival([windows[a,op,r,label] for r in range(1,11)],[refs[SCENARIOS[a][1],op,r] for r in range(1,11)],idx,ref_idx)
+                lo,hi=bootstrap_survival([windows[a,op,r,label] for r in seeds],[refs[SCENARIOS[a][1],op,r] for r in seeds],idx,ref_idx)
                 surv.append((a,op,label,rmst,lo,hi,json.dumps(curve)))
     store.write("survival.csv.gz",["scenario","opponent","branch","RMST","lo","hi","curve"],surv,["scenario","opponent","branch"])
     store.write("diagnostics.csv.gz","scenario opponent seed branch K distance_CC distance_CD distance_DC distance_DD greedy_stability trailing_profit".split(),diagnostics,["scenario","opponent","seed","branch","K"])
@@ -165,12 +171,12 @@ def run(root, recovery=False):
                         z=paired_stats(x,idx)
                         secondary.append((a,op,label,k,mf[j],z["mean"],z["bootstrap_lo"],z["bootstrap_hi"]))
     store.write("secondary.csv.gz","scenario opponent branch K metric mean lo hi".split(),secondary,["scenario","opponent","branch","K","metric"])
-    assert len(metrics_rows)==1920 and len(contrast_rows)==240 and len(events)==480
+    assert len(metrics_rows)==192*n and len(contrast_rows)==24*n and len(events)==48*n
     for name,entry in store.meta["files"].items():store.verify(name,entry)
     store.meta["complete"]=True;store.save()
     if recovery:
-        assert store.simulated==0 and store.recovered==720 and original==store.meta["files"]
-    print(json.dumps(dict(simulated_rounds=store.simulated,recovered_trajectories=store.recovered,status="PASS",seconds=time.monotonic()-start,bytes=sum(p.stat().st_size for p in store.root.rglob("*") if p.is_file()),shards=len(store.meta["files"]),blocks=240,rounds=8400000)))
+        assert store.simulated==0 and store.recovered==72*n and original==store.meta["files"]
+    print(json.dumps(dict(simulated_rounds=store.simulated,recovered_trajectories=store.recovered,status="PASS",seconds=time.monotonic()-start,bytes=sum(p.stat().st_size for p in store.root.rglob("*") if p.is_file()),shards=len(store.meta["files"]),blocks=24*n,rounds=840000*n)))
 if __name__=="__main__":
     import sys
-    run(sys.argv[1], recovery='--recovery' in sys.argv[2:])
+    run(sys.argv[1], recovery='--recovery' in sys.argv[2:], pilot='--pilot' in sys.argv[2:])
