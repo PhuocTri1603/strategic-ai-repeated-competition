@@ -74,16 +74,22 @@ class Match:
         self.state=(a,b)
         return (a,b,r,p)
 
-def pretrain(h,opponent,seed):
+def pretrain(h,opponent,seed,history=None):
     match=Match(Agent("Q-learning"),Agent(opponent))
     for _ in range(10000):
-        match.step(h,seed)
+        row=match.step(h,seed)
+        if history is not None:
+            history.append(row)
     return match
 
-def branch(pre,h,seed,reset=False):
+def fork(pre,reset=False):
     match=deepcopy(pre)
     if reset:
         match.focal.q=[[0.,0.] for _ in STATES]
+    return match
+
+def branch(pre,h,seed,reset=False):
+    match=fork(pre,reset)
     trace=[match.step(h,seed) for _ in range(10000)]
     return trace,match
 
@@ -92,14 +98,37 @@ def target_reference(h,opponent,seed):
     ref_seed=f"S4:{seed}"
     return branch(pretrain(h,opponent,ref_seed),h,ref_seed)
 
-def finite_dbr(h,opponent,state,k):
-    if opponent=="Q-learning":
-        raise ValueError("adaptive opponent unsupported")
-    v={s:0. for s in STATES}
+def opponent_action(opponent,s):
+    if len(opponent)==4 and set(opponent)<=set("CD"):
+        return int(opponent[STATES.index(s)]=="D")
+    if opponent not in OPPONENTS or opponent=="Q-learning":
+        raise ValueError("stationary opponent required")
+    return fixed(opponent,s[::-1])
+
+def bellman(h,opponent,v):
+    return tuple(max(PAY[h,a,b]+GAMMA*v[STATES.index((a,b))]
+                     for a in (0,1))
+                 for s in STATES for b in (opponent_action(opponent,s),))
+
+def finite_dbr_vector(h,opponent,k):
+    if k<0:
+        raise ValueError("negative horizon")
+    v=(0.,)*4
     for _ in range(k):
-        v={s:max(PAY[h,a,fixed(opponent,s[::-1])]+GAMMA*v[a,fixed(opponent,s[::-1])]
-                 for a in (0,1)) for s in STATES}
-    return v[state]
+        v=bellman(h,opponent,v)
+    return v
+
+def infinite_dbr(h,opponent):
+    v=(0.,)*4
+    for _ in range(10000):
+        w=bellman(h,opponent,v)
+        if max(abs(a-b) for a,b in zip(v,w))<1e-12:
+            return w
+        v=w
+    raise RuntimeError("DBR did not converge")
+
+def finite_dbr(h,opponent,state,k):
+    return finite_dbr_vector(h,opponent,k)[STATES.index(state)]
 
 def metrics(h,opponent,state,retain,reset):
     out={}
