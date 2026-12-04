@@ -2,6 +2,12 @@ import unittest,tempfile
 from src.metrics import *
 from src.phase3_pipeline import Store
 class TestMetrics(unittest.TestCase):
+    def test_greedy_stability(self):
+        old=[[1,0],[0,1],[0,0],[2,1]]
+        new=[[10,0],[1,0],[2,2],[1,1]]
+        self.assertEqual(greedy_stability(old,new),.5)
+        self.assertEqual(greedy_stability(old,old),1.)
+        self.assertEqual(greedy_set([0,0]),(0,1))
     def test_distance(self):
         self.assertAlmostEqual(distance((.025,)*4,(.975,)*4),.95)
     def test_event(self):
