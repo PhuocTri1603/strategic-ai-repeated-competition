@@ -24,7 +24,7 @@ Numbers were compared **programmatically** against the actual Markdown table cel
 ## Visual inspection
 - Figure 1 primary ERE: readable, no clipped labels, payoff-unit axis and t-CI caption.
 - Figure 2 technology-adjusted contrasts: readable, signs and x-axis sensible.
-- Figure 3 policy distance versus ERE: observed two collisions around AllD/Grim-like in both scenarios. **Needs label layout correction in figure workflow before final acceptance.**
+- Figure 3 policy distance versus ERE: observed two collisions around AllD/Grim-like in both scenarios. **Fixed and visually rechecked.** Initial annotations collided. Final Figure 3 uses separate A1/A2 facets and consistent six-opponent legend; no clipped text or label overlap.
 - Figure 4 RMST and censoring: 2-by-2 layout readable with separate A1/A2 and S1/S3 encodings. RMST panels explicitly label marginal group CIs; censoring panels use percentage. Large right-censor values correspond to Q-learning and TFT/WSLS as archived.
 - No claim was made of an independent paired RMST inferential test, and no new simulation was run.
 
@@ -35,4 +35,4 @@ Numbers were compared **programmatically** against the actual Markdown table cel
 - The other ten references were retained from the Phase 1 register, not newly full-text-verified in this final numerical audit. Preserve verification-depth distinction (originally 11 abstract/metadata/excerpt; two indirect content references). Bibliographic completion is not an exhaustive novelty search.
 
 ## Disclosure
-The reference source contains a small h precision miss for WSLS A1: 100.2136 rather than 100 (0.21% difference), N=2750 fixed. H3 parameter sensitivity remains untested. RMST comparisons S1/S3 are descriptive. Figure-generation workflow only reads archived pooled data and does not call the simulation engine. Phase 4 stays open pending the corrected Figure 3 commit and researcher sign-off.
+The reference source contains a small h precision miss for WSLS A1: 100.2136 rather than 100 (0.21% difference), N=2750 fixed. H3 parameter sensitivity remains untested. RMST comparisons S1/S3 are descriptive. Figure-generation workflow only reads archived pooled data and does not call the simulation engine. The corrected Figure 3 workflow run 47504261057 completed SUCCESS. Final figure commit b7ab53598eab6e608ed29cd0dbc714754662bc14 saved all four figure families to docs/figures. Artifact 15926077898 ZIP SHA256 bdd8f846da12e35b922e2092a4c021af40a2722207ed5f3808e011098a0f3025; downloaded locally, hash verified and all 14 ZIP entries passed CRC. The final Figure 3 PNG was opened and inspected: legend and plot labels are now readable. **Researcher sign-off to close Phase 4 remains pending.**
