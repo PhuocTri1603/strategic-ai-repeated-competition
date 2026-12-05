@@ -52,6 +52,30 @@ jobs:
               ax.scatter(z,x['mean'],label=a)
               for op in ops:ax.annotate(op,(z[op],x.loc[op,'mean']),fontsize=8,xytext=(4,3),textcoords='offset points')
           ax.set(xlabel='M1: distance from pre-shock policy',ylabel='ERE(1000)');ax.legend(frameon=False);save(fig,'figure3_inertia')
+          e=pd.read_csv(p/'events.csv.gz')
+          fig,axes=plt.subplots(2,2,figsize=(10,7),sharey=True)
+          for j,a in enumerate(['A1','A2']):
+              for i,b in enumerate(['S1','S3']):
+                  x=v[(v.scenario==a)&(v.branch==b)].set_index('opponent').loc[ops]
+                  z=e[(e.scenario==a)&(e.branch==b)].groupby('opponent').event.mean().loc[ops]
+                  y=np.arange(6)+(i-.5)*.25
+                  axes[0,j].errorbar(x.RMST,y,xerr=[x.RMST-x.lo,x.hi-x.RMST],fmt=['o','s'][i],capsize=3,label=b)
+                  axes[1,j].barh(y,100*(1-z),height=.23,label=b)
+              axes[0,j].set(title=a,xlabel='RMST (rounds; marginal 95% CI)',yticks=np.arange(6),yticklabels=ops,xlim=(0,10000))
+              axes[1,j].set(xlabel='Right-censored (%)',yticks=np.arange(6),yticklabels=ops,xlim=(0,100))
+          axes[0,0].invert_yaxis();axes[0,0].legend(frameon=False);axes[1,0].legend(frameon=False)
+          save(fig,'figure4_rmst')
+          # Export independent table inputs for manuscript reconciliation.
+          q=m[(m.K==1000)&m.scenario.isin(['A1','A2'])]
+          d=pd.read_csv(p/'diagnostics.csv.gz')
+          keys=['scenario','opponent','branch']
+          a=q.groupby(keys)[['profit','M1','TLR','direct','adaptation','suitability']].mean()
+          a['greedy_stability']=d[d.K==1000].groupby(keys).greedy_stability.mean()
+          a['RMST']=v.set_index(keys).RMST
+          a['censor_pct']=100*(1-e.groupby(keys).event.mean())
+          a.to_csv(out/'audit_mechanisms.csv')
+          s[s.K==1000].to_csv(out/'audit_statistics.csv',index=False)
+          print(a.to_string());print(s[s.K==1000].to_string(index=False))
           PY
       - uses: actions/upload-artifact@v6
         with:
@@ -61,5 +85,5 @@ jobs:
           git config user.name github-actions
           git config user.email github-actions@github.com
           git add docs/figures
-          git commit -m "Archive publication figures from verified Main summaries"
+          git diff --cached --quiet || git commit -m "Archive publication figures and CSV audit inputs"
           git push
