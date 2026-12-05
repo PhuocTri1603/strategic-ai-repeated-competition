@@ -62,7 +62,7 @@ All twelve primary mean ERE estimates positive, Holm significant; range 42.0754 
 | TFT | -587.48 [-614.47,-560.49]; <.001; [-613.81,-560.94] | -234.15 [-258.97,-209.33]; <.001; [-259.29,-209.77] | -353.33 [-401.08,-305.58]; <.001; [-399.68,-306.34] |
 | WSLS | 287.01 [224.03,349.99]; <.001; [223.54,348.14] | -1884.21 [-1940.24,-1828.18]; <.001; [-1939.57,-1829.53] | 2171.22 [2061.18,2281.26]; <.001; [2062.06,2279.99] |
 | Grim-like | 1585.02 [1537.94,1632.11]; <.001; [1538.00,1632.95] | -1873.67 [-1920.15,-1827.19]; <.001; [-1921.35,-1827.23] | 3458.70 [3365.52,3551.87]; <.001; [3365.36,3554.25] |
-| Q-learning | -179.43 [-269.90,-88.95]; .0001032; [-269.61,-88.36] | -1008.97 [-1070.47,-947.47]; <.001; [-1068.89,-947.76] | 829.54 [710.05,949.04]; <.001; [711.78,948.42] |
+| Q-learning | -179.43 [-269.90,-88.95]; .0001032; [-269.61,-88.36] | -1008.97 [-1070.47,-947.47]; <.001; [-1068.89,-947.76] | 829.54 [710.05,949.04]; <.001; [711.78,949.42] |
 
 All downgrades erode relative experience value; upgrades have heterogeneous signs. TFT negative asymmetry despite raw A1>A2. WSLS also history-dependent, so do not generalize negative C_up to all history-sensitive opponents. Different H scales complicate raw level comparison.
 ### 4.3 Profit versus adaptation
@@ -109,15 +109,33 @@ Experience is a private transition asset relative to cold reset in all primary m
 ## Data and code availability
 Release main3b-v1.0.0; run 47358306793; source ff797ab891fa9fcc6800d7a50ec6226a643d1d0f; artifact 15871279631. Phase 3 closure and evidence ledger in docs. Pilot archive: https://github.com/PhuocTri1603/strategic-ai-repeated-competition/releases/tag/pilot-3a-v1.0.0. Main archive: https://github.com/PhuocTri1603/strategic-ai-repeated-competition/releases/tag/main3b-v1.0.0.
 
+## Figures generated from archived Main 3B data
+
+**Figure 1. ERE(1000) in A1 and A2, with marginal 95% t intervals.** The unit is cumulative model payoff, not percent or monetary currency.
+
+![Figure 1 — ERE 1000](figures/figure1_ere.png)
+
+**Figure 2. Technology-shock-adjusted ERE contrasts.** Separate Holm multiplicity families; horizontal errors show marginal 95% t intervals, not an interval for the difference between scenarios beyond the specified C_asym contrast.
+
+![Figure 2 — Shock-adjusted contrasts](figures/figure2_controls.png)
+
+**Figure 3. Strategic inertia versus value of experience.** M1 measures the state-averaged distance from the pre-shock policy, and does not measure distance to DBR. A1 and A2 use different y-level payoff regimes.
+
+![Figure 3 — Policy distance and ERE](figures/figure3_inertia.png)
+
+**Figure 4. Adaptation RMST and right-censoring.** Upper panels show group-specific marginal 95% intervals; lower panels show the proportions not meeting the S4 profit-window criterion by 10,000 rounds. The figure does not test a paired RMST difference, and proximity to S4 profit is not policy convergence.
+
+![Figure 4 — RMST and censoring](figures/figure4_rmst.png)
+
 ## Appendix A. Transparency
-The Phase 3 evidence ledger records 30 successful jobs, 2750 seeds, 275 raw TARs and 333 assets, 66 statistical and 48 RMST checks. These are archived audit claims, not a fresh independent raw replay. WSLS A1 half-width 100.2136 exceeds 100 by 0.21%; no additional seeds. RMST contrasts descriptive; H3 untested. The mechanism is consistent with avoiding relearning costs, but exploration cost is not separately identified. Figures are generated from archived summaries only.
+The Phase 3 evidence ledger records 30 successful jobs, 2750 seeds, 275 raw TARs and 333 assets, 66 statistical and 48 RMST checks. These are archived audit claims, not a fresh independent raw replay. WSLS A1 half-width 100.2136 exceeds 100 by 0.21%; no additional seeds. RMST contrasts descriptive; H3 untested. The mechanism is consistent with avoiding relearning costs, but exploration cost is not separately identified. Figures are generated from archived summaries only. A line-by-line comparison of 264 manuscript values in Tables 2, 3, 4a and 4b with archived audit CSVs identified a single error in Table 3, Q-learning C_asym bootstrap upper bound: manuscript previously printed 948.42, correct archive value is 949.4184 (reported 949.42). The 48 group estimates for Table 4c match archived survival and events summaries to manuscript rounding. Table 1 uses exact locked algebra and Phase 1 DBR rather than simulation. Audit details: docs/PHASE4_FINAL_CSV_AUDIT.md.
 
 ## References
 - Friedman, J.W. (1971). A Non-cooperative Equilibrium for Supergames. Review of Economic Studies 38(1), 1–12. https://doi.org/10.2307/2296617
 - Abreu, D. (1988). On the Theory of Infinitely Repeated Games with Discounting. Econometrica 56(2), 383–396. https://doi.org/10.2307/1911077
 - Nowak, M. & Sigmund, K. (1993). A strategy of win-stay, lose-shift that outperforms tit-for-tat in the Prisoner's Dilemma game. Nature 364, 56–58. https://doi.org/10.1038/364056a0
-- Nowak, M., Sigmund, K. & El-Sedy, E. (1995). Automata, repeated games and noise. Journal of Mathematical Biology. https://homepage.univie.ac.at/karl.sigmund/JMB95b.pdf
-- Posch, M. (1999). Win–Stay, Lose–Shift Strategies for Repeated Games—Memory Length, Aspiration Levels and Noise. Journal of Theoretical Biology 198, 183–195. https://doi.org/10.1006/jtbi.1999.0909
+- Nowak, M., Sigmund, K. & El-Sedy, E. (1995). Automata, repeated games and noise. Journal of Mathematical Biology 33, 703–722. https://doi.org/10.1007/BF00184645
+- Posch, M. (1999). Win–Stay, Lose–Shift Strategies for Repeated Games—Memory Length, Aspiration Levels and Noise. Journal of Theoretical Biology 198(2), 183–195. https://doi.org/10.1006/jtbi.1999.0909
 - Watkins, C.J.C.H. & Dayan, P. (1992). Q-learning. Machine Learning 8, 279–292. https://doi.org/10.1007/BF00992698
 - Calvano, E., Calzolari, G., Denicolò, V. & Pastorello, S. (2020). Artificial Intelligence, Algorithmic Pricing, and Collusion. AER 110(10), 3267–3297. https://doi.org/10.1257/aer.20190623
 - Taylor, M.E. & Stone, P. (2009). Transfer Learning for Reinforcement Learning Domains: A Survey. JMLR 10, 1633–1685. https://www.jmlr.org/papers/v10/taylor09a.html
@@ -125,7 +143,7 @@ The Phase 3 evidence ledger records 30 successful jobs, 2750 seeds, 275 raw TARs
 - March, J.G. (1991). Exploration and Exploitation in Organizational Learning. Organization Science 2(1), 71–87. https://doi.org/10.1287/orsc.2.1.71
 - Levinthal, D.A. & March, J.G. (1993). The Myopia of Learning. Strategic Management Journal 14(S2), 95–112. https://doi.org/10.1002/smj.4250141009
 - Posen, H.E. & Levinthal, D.A. (2012). Chasing a Moving Target: Exploitation and Exploration in Dynamic Environments. Management Science 58(3), 587–601. https://doi.org/10.1287/mnsc.1110.1420
-- Tsang, E.W.K. & Zahra, S.A. (2008). Organizational Unlearning. Human Relations 61(10). https://doi.org/10.1177/0018726708095710
+- Tsang, E.W.K. & Zahra, S.A. (2008). Organizational Unlearning. Human Relations 61(10), 1435–1462. https://doi.org/10.1177/0018726708095710
 
-Reference verification scope: Phase 1 register includes 11 directly inspected records/excerpts and two indirect references (Nowak et al. 1995; Levitt and March 1988). Full-text and bibliographic verification remain pending; see docs/LITERATURE_NOVELTY_REVIEW.md.
+Reference verification scope: Phase 1 register includes 11 directly inspected records/excerpts and two indirect content citations (Nowak et al. 1995; Levitt and March 1988). Bibliographic metadata for Nowak et al. (1995), Posch (1999) and Tsang and Zahra (2008) was independently rechecked from journal/publisher/index records in Phase 4, without asserting full-text analysis; the other reference records retain their Phase 1 verification depth. See docs/LITERATURE_NOVELTY_REVIEW.md.
 
