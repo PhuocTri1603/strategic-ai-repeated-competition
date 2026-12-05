@@ -1,0 +1,65 @@
+name: Paper 2 publication figures (archive only)
+on:
+  push:
+    paths: ['.github/workflows/paper2-figures.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  figures:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install pandas matplotlib
+      - run: |
+          gh release download main3b-v1.0.0 -p main3b-pooled.tar -p main3b-pooled.sha256
+          sha256sum -c main3b-pooled.sha256
+          mkdir pooled
+          tar -xf main3b-pooled.tar -C pooled
+          python - <<'PY'
+          import pandas as pd
+          from pathlib import Path
+          for p in Path('pooled').glob('*.csv.gz'):
+              print(p.name,pd.read_csv(p,nrows=1).columns.tolist())
+          PY
+      - run: |
+          python - <<'PY'
+          import pandas as pd, matplotlib.pyplot as plt, numpy as np
+          from pathlib import Path
+          p=Path('pooled'); out=Path('docs/figures');out.mkdir(exist_ok=True)
+          s=pd.read_csv(p/'statistics.csv.gz');m=pd.read_csv(p/'metrics.csv.gz');v=pd.read_csv(p/'survival.csv.gz')
+          print(s.head(),v.head())
+          plt.rcParams.update({'font.size':10,'axes.spines.top':False,'axes.spines.right':False,'pdf.fonttype':42,'svg.fonttype':'none'})
+          ops=['AllC','AllD','TFT','WSLS','Grim-like','Q-learning']
+          def save(fig,name):
+              fig.tight_layout()
+              for ext in ['pdf','svg','png']:fig.savefig(out/(name+'.'+ext),dpi=300,bbox_inches='tight')
+              plt.close(fig)
+          def contrast(col):
+              x=s[(s.K==1000)&(s.contrast==col)].set_index('opponent').loc[ops]
+              return x
+          for name,cols in [('figure1_ere',['A1','A2']),('figure2_controls',['C_up','C_down','C_asym'])]:
+              fig,ax=plt.subplots(figsize=(7,4))
+              for i,col in enumerate(cols):
+                  x=contrast(col);y=np.arange(6)+(i-(len(cols)-1)/2)*.22
+                  ax.errorbar(x['mean'],y,xerr=[x['mean']-x['lo'],x['hi']-x['mean']],fmt=['o','s','^'][i],label=col,capsize=3)
+              ax.set(yticks=np.arange(6),yticklabels=ops,xlabel='Cumulative payoff difference (95% t CI)');ax.axvline(0,color='0.5',lw=.8);ax.invert_yaxis();ax.legend(frameon=False);save(fig,name)
+          fig,ax=plt.subplots(figsize=(7,4.5))
+          for a in ['A1','A2']:
+              x=contrast(a); z=m[(m.K==1000)&(m.scenario==a)&(m.branch=='S1')].groupby('opponent').M1.mean().loc[ops]
+              ax.scatter(z,x['mean'],label=a)
+              for op in ops:ax.annotate(op,(z[op],x.loc[op,'mean']),fontsize=8,xytext=(4,3),textcoords='offset points')
+          ax.set(xlabel='M1: distance from pre-shock policy',ylabel='ERE(1000)');ax.legend(frameon=False);save(fig,'figure3_inertia')
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: paper2-publication-figures
+          path: docs/figures/
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add docs/figures
+          git commit -m "Archive publication figures from verified Main summaries"
+          git push
