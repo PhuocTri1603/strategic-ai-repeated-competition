@@ -1,25 +1,60 @@
-# When Experience Becomes a Liability: Strategic Learning and Technological Regime Shifts in Repeated Cournot Competition
-Working manuscript — Phase 4, researcher review required. Title is provisional: liability means reduced relative value or benchmark suitability, not negative primary ERE.
+# Valuable Inertia: Strategic Learning and Technological Regime Shifts in Repeated Cournot Competition
+Working manuscript — Phase 4, researcher review required.
 
 ## Abstract
 We study how technological regime shifts change the economic value of accumulated strategic experience in repeated Cournot competition. A task-independent AI adoption decision changes marginal costs and the duration of production benefits. Within a strict prisoner's dilemma, changing benefit duration alters the feasibility of cooperative memory-one equilibria. Matched-history simulations compare retention and resetting of a focal Q-learning firm's value table across six opponent rules and four technology paths, with 2,750 independent seed blocks. Retention raises mean cumulative profit over the first 1,000 post-change rounds in all twelve primary cells. Relative to no-shock controls, however, upgrading reduces the value of experience against TFT and another learner, while downgrading reduces it against all six opponents. Retained policies remain almost unchanged after upgrading, including against WSLS whose optimal response changes. Profit advantage and measured recovery need not coincide. These findings distinguish private transition returns, shock-induced changes in experience value, and adaptation to a target-regime reference.
 
 ## 1. Introduction and positioning
-Technological change alters both production returns and strategic incentives. Firms deploying learning-based pricing or quantity systems must decide whether accumulated policy knowledge remains useful when technology changes. Resetting eliminates old value estimates but also sacrifices learned information. Posen and Levinthal (2012), Chasing a Moving Target: Exploitation and Exploration in Dynamic Environments, provides a conceptual link to learning under changing environments; Calvano et al. (2020), Artificial Intelligence, Algorithmic Pricing, and Collusion, motivates strategic interaction among learning algorithms. Our contribution is not a claim that these papers omit all technological change, nor that simulated cooperation proves collusion. We isolate the economic value of retention versus reset under a payoff shift that preserves the stage-game class, then distinguish that value from its no-shock counterpart and from adaptation speed. Literature positioning and full bibliography require author review before submission.
+Technological change alters both production returns and strategic incentives. Firms deploying learning-based pricing or quantity systems must decide whether accumulated policy knowledge remains useful when technology changes. Resetting eliminates old value estimates but also sacrifices learned information. Posen and Levinthal (2012), Chasing a Moving Target: Exploitation and Exploration in Dynamic Environments, provides a conceptual link to learning under changing environments; Calvano et al. (2020), Artificial Intelligence, Algorithmic Pricing, and Collusion, motivates strategic interaction among learning algorithms. Our contribution is not a claim that these papers omit all technological change, nor that simulated cooperation proves collusion. We isolate the economic value of retention versus reset under a payoff shift that preserves the stage-game class, then distinguish that value from its no-shock counterpart and from adaptation speed. The central distinction is that strategic experience can remain economically valuable even when the policies it preserves are no longer optimal. Retention may buffer transition losses relative to cold reset without restoring benchmark optimality.
 
 Research question: How does technological change affect the value of accumulated strategic experience and firms' ability to adapt in repeated oligopolistic competition?
 
+### 1.1 Literature review
+Repeated-game theory establishes the role of future returns and punishment in sustaining cooperation (Friedman, 1971; Abreu, 1988). Memory-one strategies provide tractable behavioral mechanisms: Nowak and Sigmund (1993) study WSLS, Nowak et al. (1995) finite automata and noise, and Posch (1999) WSLS under changing games. We specialize these foundations to technology-dependent Cournot payoffs rather than claim new general equilibrium theory.
+
+Organizational learning connects accumulated experience to routines (Levitt and March, 1988), the exploration–exploitation tradeoff (March, 1991), and learning myopia (Levinthal and March, 1993). Posen and Levinthal (2012) show that environmental change alters returns to both accumulated knowledge and search. Their moving-target framework motivates our distinction between policy suitability and the transition cost of abandoning experience. Tsang and Zahra (2008) provide the organizational unlearning perspective; resetting a Q-table is a narrow computational intervention, not a complete organizational analogue.
+
+Watkins and Dayan (1992) establish Q-learning under convergence conditions not guaranteed here with constant learning rates and adaptive opponents. Taylor and Stone (2009) survey transfer across reinforcement-learning tasks. Calvano et al. (2020) demonstrate learned pricing and punishment in repeated oligopoly. Our adoption game differs in its explicit permanent payoff shock and matched retention/reset comparison. The contribution bridges Posen and Levinthal's changing environment with Calvano et al.'s strategic interdependence, distinguishing transition profits, benchmark regret and recovery. We do not claim priority over all nonstationary learning research or infer collusion from profits.
+
 ## 2. Model and analytical benchmarks
 Let inverse demand be A-BQ, marginal cost c0-d*a_i, m=A-c0, binary adoption a_i, and per-decision fee F. Cournot quantity q_i=(m+2d*a_i-d*a_j)/(3B); payoff H*B*q_i^2-F*a_i. H denotes production cycles per decision, not persistent technology stock. Baseline m=8,B=1,d=1,F=10. Payoffs (T,R,P,S) at H3=(23.3333,21.3333,17,16.3333), H4=(34.4444,28.4444,26,21.7778). Both strict PD. At gamma=.95, WSLS cooperation condition gamma(R-P)>=T-R fails at H4 but holds at H3; Grim-like condition gamma(T-P)>=T-R holds in both. Threshold H values 3.365292 and 5.013928 respectively. P1 and P2 are analytical results, not empirical hypothesis tests. Exact DBR solves the stationary memory-one Bellman problem with zero terminal value for finite horizon regret. State order CC,CD,DC,DD. Against WSLS DBR switches CDDC to DDDD; against AllC and AllD DDDD is optimal in both regimes. Grim-like is memory-one, not unlimited-memory Grim Trigger. Distinguish opponent-specific DBR from mutual equilibrium. Cite frozen specification and Phase 1 proof/enumeration; no universal equilibrium upper bound.
+
+**Table 1. Analytical benchmarks and stationary infinite-horizon DBR**
+
+| Quantity | H=3 | H=4 |
+|---|---:|---:|
+| T | 23.3333 | 34.4444 |
+| R | 21.3333 | 28.4444 |
+| P | 17.0000 | 26.0000 |
+| S | 16.3333 | 21.7778 |
+| WSLS discount threshold | 0.4615 | 2.4545 |
+| Grim-like discount threshold | 0.3158 | 0.7105 |
+| DBR AllC | DDDD | DDDD |
+| DBR AllD | DDDD | DDDD |
+| DBR TFT | CCCC | CCCC |
+| DBR WSLS | CDDC | DDDD |
+| DBR Grim-like | CDDD | CDDD |
+| DBR Q-learning | Not applicable | Not applicable |
 
 ## 3. Experimental design and identification
 Q-learning alpha=.10,gamma=.95,epsilon=.05, uniform ties, zero initial Q. First round random with no update. Actual previous joint action is state. Pretrain 10000 rounds; permanent unannounced symmetric H shock at round 10001; post 10000. A0 3→3, A1 3→4, A2 4→3, A3 4→4. S1 retains focal Q; S3 resets focal Q only; identical prehistory and common random streams; opponent continues learning when applicable. S4 independently trained target reference, final 2000 evaluation rounds averaged across seeds. Six opponents AllC, AllD, TFT, WSLS, Grim-like, Q-learning. N=2750 seeds 2001–4750. Seed is replication unit. M1 mean absolute change in D probability across four states; M2 first third consecutive qualifying 200-round window within 5% of positive S4 mean, censor 10000; M3 discounted finite-horizon DBR regret for stationary opponents only; M4 ERE undiscounted paired cumulative profit. K=1000 primary, 100/5000/10000 exploratory. Paired t and 10000 bootstrap resamples; four separate Holm families 12/12/6/36. No-shock contrasts C_up=A1-A0, C_down=A2-A3, C_asym=C_up-C_down on ERE. These identify model-specific differences in retention advantage, not an empirical causal estimate for real firms. h=100 precision planning target, not minimum meaningful effect. WSLS A1 actual t half-width 100.2136, plug-in N2760, slightly misses target; no additional seeds.
 
 ## 4. Main results
 ### 4.1 Absolute value of experience
-All twelve primary mean ERE estimates positive, Holm significant; range 42.0754 to 2718.2204. Reject negative mean ERE at K1000 in these cells, not negative transfer at all horizons or for every seed. Table 1 source: statistics.csv.gz and metrics.csv.gz, detailed prior ledger PHASE4_MAIN3B_ECONOMIC_RESULTS.md. Report t and bootstrap intervals, adjusted p, fee equivalents, ratio to mean S3. Numerical zero p-values are floating-point underflow, not literal zero probability.
+All twelve primary mean ERE estimates positive, Holm significant; range 42.0754 to 2718.2204. Reject negative mean ERE at K1000 in these cells, not negative transfer at all horizons or for every seed. Table 2 reports the primary estimates. All twelve Holm-adjusted p-values are below .05 and both t and bootstrap intervals exclude zero.
+
+**Table 2. Primary ERE(1000) and relative economic magnitude**
+
+| Opponent | A1: H3→H4 ERE [95% t-CI] | A2: H4→H3 ERE [95% t-CI] | A1 as F multiples | A2 as F multiples | A1 / mean S3 profit | A2 / mean S3 profit |
+|---|---:|---:|---:|---:|---:|---:|
+| AllC | 2718.22 [2639.92,2796.52] | 175.74 [149.47,202.02] | 271.82 | 17.57 | 8.61% | 0.79% |
+| AllD | 1891.53 [1835.92,1947.13] | 42.97 [34.23,51.72] | 189.15 | 4.30 | 7.89% | 0.26% |
+| TFT | 707.01 [676.01,738.00] | 408.01 [356.99,459.03] | 70.70 | 40.80 | 2.57% | 2.10% |
+| WSLS | 1829.23 [1729.01,1929.44] | 539.51 [482.71,596.30] | 182.92 | 53.95 | 6.77% | 2.78% |
+| Grim-like | 1888.91 [1833.31,1944.52] | 42.08 [33.32,50.83] | 188.89 | 4.21 | 7.88% | 0.25% |
+| Q-learning | 425.89 [330.81,520.97] | 280.40 [249.98,310.82] | 42.59 | 28.04 | 1.57% | 1.48% | Numerical zero p-values are floating-point underflow, not literal zero probability.
 ### 4.2 Shock-adjusted experience value
-Table 2 (mean [95% t CI]; Holm p; bootstrap CI):
+**Table 3. No-shock-adjusted contrasts** (mean [95% t CI]; Holm p; bootstrap CI):
 | Opponent | C_up | C_down | C_asym |
 |---|---|---|---|
 | AllC | 1805.85 [1753.34,1858.35]; <.001; [1752.86,1859.43] | -2544.57 [-2597.19,-2491.96]; <.001; [-2598.27,-2491.10] | 4350.42 [4245.41,4455.42]; <.001; [4244.17,4457.95] |
@@ -35,7 +70,7 @@ Q-learning A1 ERE425.89; RMST point estimates approximately 5123 vs5055, censori
 
 ## 5. Mechanism and discussion
 ### 5.1 Policy persistence and regret
-Extracted from Main artifact 15871279631, metrics and diagnostics, K1000 means:
+**Table 4a. Strategic inertia and regret** (Main artifact 15871279631, K1000 means):
 | Opponent | A1 M1 S1/S3 | A2 M1 S1/S3 | A1 stability S1/S3 | A2 stability S1/S3 | A1 TLR S1/S3 | A2 TLR S1/S3 | suitability loss A1/A2 |
 |---|---|---|---|---|---|---|---|
 | AllC | .0000/.2262 | .1701/.2283 | 1/.7619 | .8209/.7597 | 3.1038/53.0002 | 10.7745/17.6761 | 2.0276/-2 |
@@ -47,7 +82,7 @@ Extracted from Main artifact 15871279631, metrics and diagnostics, K1000 means:
 
 Suitability is change in discounted DBR gap for frozen old policy between regimes; positive means deterioration. Not defined against adaptive opponent. WSLS A1 strongest positive suitability loss, despite near-complete persistence and positive ERE; retaining suboptimal policy can outperform cold reset. TLR lower for S1 than S3 across stationary cells, but not zero. Greedy stability measures statewise argmax set preservation, not frequency of identical realized actions. M1 not distance to DBR. H1 supported descriptively in selected cells, not all. P3 consistent with WSLS evidence; H3 learning/exploration parameter effects untested at fixed baseline. H4 directional heterogeneity supported, not hysteresis.
 ### 5.2 Frozen policy decomposition
-Means at K1000, direct shared by branches; adaptation is endpoint frozen policy pair value minus old pair value in target regime. Total is sum, not realized ERE.
+**Table 4b. Frozen-policy decomposition.** Means at K1000, direct shared by branches; adaptation is endpoint frozen policy pair value minus old pair value in target regime. Total is sum, not realized ERE.
 | Opponent | A1 direct | A1 adaptation S1/S3 | A2 direct | A2 adaptation S1/S3 |
 |---|---:|---:|---:|---:|
 | AllC | 11009.7293 | 0/-2700.7992 | -11011.1111 | -674.7199/-909.1515 |
@@ -58,7 +93,39 @@ Means at K1000, direct shared by branches; adaptation is endpoint frozen policy 
 | Q-learning | 8095.4736 | -37.0018/-512.0813 | -8595.3208 | 973.9960/654.2333 |
 
 Endpoint frozen pair changes include opponent response; cannot isolate a causal memory mechanism or reconstruct realized profit difference. A1 S1 changes are small relative to direct effects. A2 policy changes are larger; Q-learning positive adaptation partially offsets negative direct shock. Management implication: evaluate retention against reset and target-policy benchmarks separately; monitor transition profits and recovery independently. Do not recommend a specific untested hybrid reset strategy.
+**Table 4c. Adaptation lag and censoring**
+
+| Opponent | A1 RMST S1 / S3 | A2 RMST S1 / S3 | A1 censor S1 / S3 | A2 censor S1 / S3 |
+|---|---:|---:|---:|---:|
+| AllC | 602 / 3786 | 600 / 1550 | 0% / 0% | 0% / 0% |
+| AllD | 647 / 3824 | 600 / 600 | 0% / 0% | 0% / 0% |
+| TFT | 600 / 1493 | 2411 / 5200 | 0% / 0% | 0% / 22.73% |
+| WSLS | 939 / 4003 | 2272 / 4132 | 0% / 7.31% | 0% / 11.02% |
+| Grim-like | 653 / 3826 | 600 / 600 | 0% / 0% | 0% / 0% |
+| Q-learning | **5123 / 5055** | 1199 / 2594 | **15.96% / 18.80%** | 2.47% / 6.36% |
+
 ## 6. Conclusion and limitations
 Experience is a private transition asset relative to cold reset in all primary mean comparisons, but its relative value can erode under technological change and policy persistence can be costly relative to DBR. Fixed parameters, stylized duopoly, no external validation, no direct paired RMST contrast test, no H3 parameter variation. No additional simulation authorized. Future work is not evidence.
 ## Data and code availability
-Release main3b-v1.0.0; run 47358306793; source ff797ab891fa9fcc6800d7a50ec6226a643d1d0f; artifact 15871279631. Phase 3 closure and evidence ledger in docs. Planned figures: primary ERE with CIs; no-shock contrasts; M1 and stability; RMST and censoring; WSLS benchmark mechanism. Generate only from archived tables. References and final figures pending author review.
+Release main3b-v1.0.0; run 47358306793; source ff797ab891fa9fcc6800d7a50ec6226a643d1d0f; artifact 15871279631. Phase 3 closure and evidence ledger in docs. Pilot archive: https://github.com/PhuocTri1603/strategic-ai-repeated-competition/releases/tag/pilot-3a-v1.0.0. Main archive: https://github.com/PhuocTri1603/strategic-ai-repeated-competition/releases/tag/main3b-v1.0.0.
+
+## Appendix A. Transparency
+The Phase 3 evidence ledger records 30 successful jobs, 2750 seeds, 275 raw TARs and 333 assets, 66 statistical and 48 RMST checks. These are archived audit claims, not a fresh independent raw replay. WSLS A1 half-width 100.2136 exceeds 100 by 0.21%; no additional seeds. RMST contrasts descriptive; H3 untested. The mechanism is consistent with avoiding relearning costs, but exploration cost is not separately identified. Figures are generated from archived summaries only.
+
+## References
+- Friedman, J.W. (1971). A Non-cooperative Equilibrium for Supergames. Review of Economic Studies 38(1), 1–12. https://doi.org/10.2307/2296617
+- Abreu, D. (1988). On the Theory of Infinitely Repeated Games with Discounting. Econometrica 56(2), 383–396. https://doi.org/10.2307/1911077
+- Nowak, M. & Sigmund, K. (1993). A strategy of win-stay, lose-shift that outperforms tit-for-tat in the Prisoner's Dilemma game. Nature 364, 56–58. https://doi.org/10.1038/364056a0
+- Nowak, M., Sigmund, K. & El-Sedy, E. (1995). Automata, repeated games and noise. Journal of Mathematical Biology. https://homepage.univie.ac.at/karl.sigmund/JMB95b.pdf
+- Posch, M. (1999). Win–Stay, Lose–Shift Strategies for Repeated Games—Memory Length, Aspiration Levels and Noise. Journal of Theoretical Biology 198, 183–195. https://doi.org/10.1006/jtbi.1999.0909
+- Watkins, C.J.C.H. & Dayan, P. (1992). Q-learning. Machine Learning 8, 279–292. https://doi.org/10.1007/BF00992698
+- Calvano, E., Calzolari, G., Denicolò, V. & Pastorello, S. (2020). Artificial Intelligence, Algorithmic Pricing, and Collusion. AER 110(10), 3267–3297. https://doi.org/10.1257/aer.20190623
+- Taylor, M.E. & Stone, P. (2009). Transfer Learning for Reinforcement Learning Domains: A Survey. JMLR 10, 1633–1685. https://www.jmlr.org/papers/v10/taylor09a.html
+- Levitt, B. & March, J.G. (1988). Organizational Learning. Annual Review of Sociology 14, 319–340. https://doi.org/10.1146/annurev.so.14.080188.001535
+- March, J.G. (1991). Exploration and Exploitation in Organizational Learning. Organization Science 2(1), 71–87. https://doi.org/10.1287/orsc.2.1.71
+- Levinthal, D.A. & March, J.G. (1993). The Myopia of Learning. Strategic Management Journal 14(S2), 95–112. https://doi.org/10.1002/smj.4250141009
+- Posen, H.E. & Levinthal, D.A. (2012). Chasing a Moving Target: Exploitation and Exploration in Dynamic Environments. Management Science 58(3), 587–601. https://doi.org/10.1287/mnsc.1110.1420
+- Tsang, E.W.K. & Zahra, S.A. (2008). Organizational Unlearning. Human Relations 61(10). https://doi.org/10.1177/0018726708095710
+
+Reference verification scope: Phase 1 register includes 11 directly inspected records/excerpts and two indirect references (Nowak et al. 1995; Levitt and March 1988). Full-text and bibliographic verification remain pending; see docs/LITERATURE_NOVELTY_REVIEW.md.
+
