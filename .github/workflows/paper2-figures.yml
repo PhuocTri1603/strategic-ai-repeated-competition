@@ -46,12 +46,18 @@ jobs:
                   x=contrast(col);y=np.arange(6)+(i-(len(cols)-1)/2)*.22
                   ax.errorbar(x['mean'],y,xerr=[x['mean']-x['lo'],x['hi']-x['mean']],fmt=['o','s','^'][i],label=col,capsize=3)
               ax.set(yticks=np.arange(6),yticklabels=ops,xlabel='Cumulative payoff difference (95% t CI)');ax.axvline(0,color='0.5',lw=.8);ax.invert_yaxis();ax.legend(frameon=False);save(fig,name)
-          fig,ax=plt.subplots(figsize=(7,4.5))
-          for a in ['A1','A2']:
+          fig,axs=plt.subplots(1,2,figsize=(11,4.8),sharey=True)
+          for a,ax in zip(['A1','A2'],axs):
               x=contrast(a); z=m[(m.K==1000)&(m.scenario==a)&(m.branch=='S1')].groupby('opponent').M1.mean().loc[ops]
-              ax.scatter(z,x['mean'],label=a)
-              for op in ops:ax.annotate(op,(z[op],x.loc[op,'mean']),fontsize=8,xytext=(4,3),textcoords='offset points')
-          ax.set(xlabel='M1: distance from pre-shock policy',ylabel='ERE(1000)');ax.legend(frameon=False);save(fig,'figure3_inertia')
+              ax.scatter(z,x['mean'],s=35)
+              offsets={'AllD':(8,15),'Grim-like':(8,-17),'WSLS':(8,-5)}
+              for op in ops:
+                  ox,oy=offsets.get(op,(8,4))
+                  ax.annotate(op,(z[op],x.loc[op,'mean']),fontsize=8,xytext=(ox,oy),textcoords='offset points')
+              ax.set(title=a,xlabel='M1: distance from pre-shock policy',ylim=(-80,3100))
+              ax.set_xlim((-.003,.032) if a=='A1' else (.15,.46))
+          axs[0].set_ylabel('ERE(1000), cumulative payoff units')
+          save(fig,'figure3_inertia')
           e=pd.read_csv(p/'events.csv.gz')
           fig,axes=plt.subplots(2,2,figsize=(10,7),sharey=True)
           for j,a in enumerate(['A1','A2']):
