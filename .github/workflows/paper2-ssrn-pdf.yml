@@ -1,0 +1,43 @@
+name: Paper 2 SSRN PDF
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/paper2-ssrn-pdf.yml'
+permissions:
+  contents: write
+jobs:
+  typeset:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -qq && sudo apt-get install -y pandoc texlive-xetex texlive-latex-extra texlive-fonts-recommended poppler-utils
+      - name: Typeset archived manuscript
+        working-directory: docs
+        run: |
+          mkdir -p publication
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          s=Path('PAPER2_MANUSCRIPT_DRAFT.md').read_text()
+          s=re.sub(r'(\]\(figures/[^)]+)\.png\)',r'\1.pdf)',s)
+          s=re.sub(r'(?m)^\|', '|',s)
+          Path('publication/source.md').write_text(s)
+          PY
+          pandoc publication/source.md --from=markdown+tex_math_dollars --pdf-engine=xelatex -V geometry:margin=0.8in -V fontsize=11pt -V documentclass=article -V papersize=a4 -V colorlinks=true -V mainfont='Latin Modern Roman' -o publication/Valuable_Inertia_Vo_Luu_2026.pdf
+          pdfinfo publication/Valuable_Inertia_Vo_Luu_2026.pdf
+          pdftotext publication/Valuable_Inertia_Vo_Luu_2026.pdf publication/text-check.txt
+          grep -q 'Transparency' publication/text-check.txt
+          grep -q 'References' publication/text-check.txt
+          sha256sum publication/Valuable_Inertia_Vo_Luu_2026.pdf
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Paper2-SSRN-PDF
+          path: docs/publication/Valuable_Inertia_Vo_Luu_2026.pdf
+      - name: Save PDF
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/publication/Valuable_Inertia_Vo_Luu_2026.pdf
+          git diff --cached --quiet || git commit -m 'Typeset Paper 2 SSRN working paper PDF'
+          git push
