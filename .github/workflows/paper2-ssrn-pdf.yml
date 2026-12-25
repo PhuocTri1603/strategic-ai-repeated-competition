@@ -5,39 +5,87 @@ on:
     paths:
       - '.github/workflows/paper2-ssrn-pdf.yml'
 permissions:
-  contents: write
+  contents: read
 jobs:
   typeset:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update -qq && sudo apt-get install -y pandoc texlive-xetex texlive-latex-extra texlive-fonts-recommended poppler-utils
-      - name: Typeset archived manuscript
+      - name: Repair layout without changing research
         working-directory: docs
         run: |
           mkdir -p publication
           python - <<'PY'
           from pathlib import Path
-          import re
+          import re, subprocess, json
           s=Path('PAPER2_MANUSCRIPT_DRAFT.md').read_text()
-          s=re.sub(r'(\]\(figures/[^)]+)\.png\)',r'\1.pdf)',s)
-          s=re.sub(r'(?m)^\|', '|',s)
+          original=s
+          s=re.sub(r'(?m)(?<!\n\n)\n(?=#{1,3} )','\n\n',s)
+          s=re.sub(r'(?m)(?<!\n\n)\n(?=\|[^\n]+\|\n\|[-:| ]+\|)', '\n\n',s)
+          s=re.sub(r'(?m)^\$(?!\$)(.+)\$$',r'$$\1$$',s)
+          s=s.replace('$$R=','$$R=',1)
+          s=re.sub(r'(?m)^\$\$(R=.*),\$\$\n\$\$(S=.*)\$\$$',r'$$\begin{aligned}\1,\\ \2\end{aligned}$$',s)
+          # Keep each figure and its full caption together, without floating.
+          def figure(m):
+              caption=m.group(1).replace('**','')
+              path=m.group(2).replace('.png','.pdf')
+              cap=subprocess.check_output(['pandoc','-f','markdown','-t','latex'],input=caption,text=True).strip()
+              return '\n\n\\clearpage\n\\begin{center}\n\\includegraphics[width=0.94\\linewidth,height=0.70\\textheight,keepaspectratio]{'+path+'}\n\\par\\smallskip\n\\begin{minipage}{0.94\\linewidth}\\small '+cap+'\\end{minipage}\n\\end{center}\n\\clearpage\n\n'
+          s,n=re.subn(r'(?m)^(\*\*Figure [1-4]\..*?)\n\n!\[[^\]]+\]\((figures/[^)]+)\)',figure,s)
+          assert n==4
+          # Preserve table numbering and all cells; use landscape for wide tables.
+          def table(m):
+              caption,body=m.groups()
+              rows=body.strip().splitlines()
+              cells=[x.strip().split('|')[1:-1] for x in rows]
+              assert len(cells)>2
+              wide=len(cells[0])>=7
+              if 'Table 3.' in caption: wide=True
+              # Insert breaks inside statistical cells, without altering values.
+              if 'Table 3.' in caption:
+                  body=re.sub(r'; ',r';<br>',body)
+                  body=re.sub(r' (?=\[)',r'<br>',body)
+              if 'Table 2.' in caption:
+                  body=re.sub(r' (?=\[)',r'<br>',body)
+              body=body.replace('<.001','&lt;.001')
+              start='\\clearpage\n'+('\\begin{landscape}\n' if wide else '')+'\\begingroup\\small\\setlength{\\tabcolsep}{4pt}\n'
+              end='\\endgroup\n'+('\\end{landscape}\n' if wide else '')+'\\clearpage\n'
+              return '\n\n'+start+'\n'+caption+'\n\n'+body+'\n\n'+end+'\n'
+          s,n=re.subn(r'(?m)^(\*\*Table [^\n]+)\n\n?((?:\|[^\n]+\n)+)',table,s)
+          assert n==7,n
+          # Bibliography paragraphs with hanging indentation, not bullets.
+          a,b=s.split('## References\n',1)
+          b=re.sub(r'(?m)^- (.+)$',r'\\hangindent=1.5em \\hangafter=1 \1\n',b)
+          s=a+'\\clearpage\n\n## References\n\n'+b
           Path('publication/source.md').write_text(s)
+          ast=json.loads(subprocess.check_output(['pandoc','publication/source.md','-f','markdown+tex_math_dollars','-t','json']))
+          assert sum(x['t']=='Table' for x in ast['blocks'])==7
+          assert all('### ' not in x for x in subprocess.check_output(['pandoc','publication/source.md','-t','plain'],text=True).splitlines())
           PY
-          pandoc publication/source.md --from=markdown+tex_math_dollars --pdf-engine=xelatex -V geometry:margin=0.8in -V fontsize=11pt -V documentclass=article -V papersize=a4 -V colorlinks=true -V mainfont='Latin Modern Roman' -o publication/Valuable_Inertia_Vo_Luu_2026.pdf
+          cat > publication/header.tex <<'EOF'
+          \usepackage{pdflscape}
+          \usepackage{graphicx}
+          \usepackage{microtype}
+          \setlength{\parindent}{0pt}
+          \setlength{\parskip}{5pt}
+          \emergencystretch=2em
+          EOF
+          pandoc publication/source.md --from=markdown+tex_math_dollars --pdf-engine=xelatex -H publication/header.tex -V geometry:margin=0.9in -V fontsize=11pt -V documentclass=article -V papersize=a4 -V colorlinks=true -V mainfont='Latin Modern Roman' -o publication/Valuable_Inertia_Vo_Luu_2026.pdf
           pdfinfo publication/Valuable_Inertia_Vo_Luu_2026.pdf
-          pdftotext publication/Valuable_Inertia_Vo_Luu_2026.pdf publication/text-check.txt
+          pdftotext -layout publication/Valuable_Inertia_Vo_Luu_2026.pdf publication/text-check.txt
           grep -q 'Transparency' publication/text-check.txt
           grep -q 'References' publication/text-check.txt
+          grep -q '949.42' publication/text-check.txt
+          ! grep -q '### ' publication/text-check.txt
           sha256sum publication/Valuable_Inertia_Vo_Luu_2026.pdf
+          mkdir -p publication/preview
+          pdftoppm -scale-to 1200 -png publication/Valuable_Inertia_Vo_Luu_2026.pdf publication/preview/page
       - uses: actions/upload-artifact@v6
         with:
-          name: Paper2-SSRN-PDF
-          path: docs/publication/Valuable_Inertia_Vo_Luu_2026.pdf
-      - name: Save PDF
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/publication/Valuable_Inertia_Vo_Luu_2026.pdf
-          git diff --cached --quiet || git commit -m 'Typeset Paper 2 SSRN working paper PDF'
-          git push
+          name: Paper2-SSRN-PDF-review
+          path: |
+            docs/publication/Valuable_Inertia_Vo_Luu_2026.pdf
+            docs/publication/text-check.txt
+            docs/publication/preview/
+            docs/publication/source.md
