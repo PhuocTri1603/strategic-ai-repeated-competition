@@ -1,5 +1,11 @@
 # Valuable Inertia: Strategic Learning and Technological Regime Shifts in Repeated Cournot Competition
-Publication manuscript — Phase 5; author metadata and final submission approval pending.
+**Phuoc Tri Vo** — Independent Researcher, Vietnam (tri.vp@vnp.edu.vn)
+
+**Bich Thu Luu** — University of Economics and Law, Ho Chi Minh City, Vietnam; Vietnam National University, Ho Chi Minh City, Vietnam (thulb@uel.edu.vn)
+
+Corresponding author: Bich Thu Luu (thulb@uel.edu.vn).
+
+Working paper — preprint; final submission approval pending.
 
 ## Abstract
 When a technological regime shift alters payoffs in an oligopoly, firms using reinforcement learning face a practical dilemma: retaining prior value estimates preserves accumulated knowledge but risks anchoring choices in an outdated regime, whereas resetting eliminates legacy estimates at the cost of relearning from scratch. Using matched-history simulations across 2,750 independent seed blocks, six opponent rules, and four technology paths in a repeated Cournot setting with binary AI adoption, we find that retaining experience yields higher mean cumulative profit over the first 1,000 post-shock rounds than resetting across all twelve primary regime-shift cells. Yet benchmark and no-shock comparisons qualify this advantage. Against win-stay, lose-shift (WSLS) under a regime upgrade, the cooperative memory-one equilibrium becomes infeasible and the dynamic best response changes, yet retained experience outperforms resetting by 1,829.23 profit units despite near-unchanged greedy policies. Relative to no-shock baselines, downgrades reduce the retention advantage across all six opponents, while upgrades reduce it against tit-for-tat (TFT) and another Q-learning firm in raw payoff units. Normalization by a common regime-specific payoff benchmark additionally reverses the positive WSLS upgrade contrast. Higher transition profit need not imply faster recovery to the target-regime reference. Strategic experience can therefore remain a valuable transition buffer even when the policies it preserves are no longer optimal.
